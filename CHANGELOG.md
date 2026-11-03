@@ -2,10 +2,10 @@
 
 ## 0.1.8 development package revision 2
 
-- Design notes now describe component contracts and validation cases without execution bookkeeping.
+- Design notes now describe component contracts and validation cases.
 - Published benchmark snapshots omit machine environment details and recording times.
 - Test artifacts retain result summaries while omitting host details, commands and raw diagnostic output.
-- Added the requested SkillTotal badge. Runtime interfaces and game-integration status are unchanged.
+- Added the SkillTotal badge. Runtime interfaces and game-integration status are unchanged.
 
 ## 0.1.8 development SDK
 
