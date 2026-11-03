@@ -14,3 +14,11 @@ dist/
 /test-results.xml
 /benchmark-results.json
 /script-benchmark-results.json
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+id_rsa*
+id_ed25519*

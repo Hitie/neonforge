@@ -6,7 +6,7 @@ Complete the original platform's capability coverage and demonstrate advantages 
 
 Retain the independent runtime and new API. Compare each service with the incumbent that provides that service, and compare complete representative mod workloads with the combined dependency stack. Do not compare a no-op standalone dispatcher with an in-game engine operation.
 
-The six supplied frameworks and the existing 95-group capability roadmap. A broader claim about every existing or future framework is not established by these comparisons. Development and qualification currently run outside the game. Live qualification requires an isolated test setup.
+The six reference frameworks and the existing 95-group capability roadmap. A broader claim about every existing or future framework is not established by these comparisons. Development and qualification currently run outside the game. Live qualification requires an isolated test setup.
 
 ## Reference snapshot
 
