@@ -17,7 +17,7 @@ An original Cyberpunk 2077 modding-platform project with a new API for mod autho
 
 ## Working now
 
-- Original [offline compiler](docs/compiler.md) with typed functions, direct module imports, source locations, validated artifacts and a persistent cache.
+- Original [offline compiler](docs/compiler.md) with typed functions, file-based projects, source watching, validated artifacts and a persistent cache.
 - Original [offline typed data engine](docs/data-model.md), atomic record batches, immutable snapshots and conflict provenance.
 
 - Typed values, signature lookup and checked native calls with caller-owned results; see [typed API](docs/typed-calls.md).

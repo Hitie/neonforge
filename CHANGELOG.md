@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.9 development package revision 3
+
+- File-based compiler workspaces with original `.nfs` examples and deterministic cache reuse.
+- Settled source watching, structured file/line diagnostics and last-valid artifact preservation.
+- Input-change checks, retry handling and extracted SDK authoring checks.
+
 ## 0.1.9 development package revision 2
 
 - Validated compiler artifacts with native pack, verify and unpack commands.

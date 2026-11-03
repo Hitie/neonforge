@@ -128,6 +128,14 @@ class DistributionTests(unittest.TestCase):
         self.assertEqual(json.loads(verified.stdout)['cache_key'], plan['cache_key'])
         self.assertEqual(example.read_bytes(), original)
 
+        workspace = sdk / 'examples/compiler/files/workspace.json'
+        source = sdk / 'examples/compiler/files/src/main.nfs'
+        original_source = source.read_bytes()
+        file_build = subprocess.run([sys.executable, str(sdk / 'tools/compiler_workspace.py'), 'build', str(workspace), str(self.root / 'workspace-cache'), '--output', str(self.root / 'workspace.nfc')], capture_output=True, timeout=30)
+        self.assertEqual(file_build.returncode, 0, file_build.stderr)
+        self.assertEqual(json.loads(file_build.stdout)['status'], 'built')
+        self.assertEqual(source.read_bytes(), original_source)
+
     def test_source_export_excludes_private_and_build_files(self):
         root = self.root / 'source'
         for name in ['src/owned.cpp', 'LICENSE', 'build/private.cpp', 'data/save.json', 'PROGRESS.md', 'game-file-inventory.csv', 'tools/__pycache__/secret.pyc', '.github/private-key']:

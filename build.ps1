@@ -104,6 +104,7 @@ try {
     & .\nf_compiler_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\compiler_cli_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\compiler_cache_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
+    & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\compiler_workspace_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_kernel_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_script_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_typed_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}

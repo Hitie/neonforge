@@ -85,13 +85,24 @@ def default_compiler():
 
 
 def build_cache(project, directory, output=None, compiler=None, *, _fault=lambda stage: None):
-    project, directory = files.absolute(project), files.absolute(directory)
+    project = files.absolute(project)
+    source = files.read(project, 1048576)
+    def unchanged():
+        if files.read(project, 1048576) != source:
+            raise CacheError('project changed during cache operation')
+    return build_bytes(source, directory, output, compiler, _inputs=(project,), _check=unchanged, _fault=_fault)
+
+
+def build_bytes(source, directory, output=None, compiler=None, *, _inputs=(), _check=lambda: None, _fault=lambda stage: None):
+    if not isinstance(source, bytes) or len(source) > 1048576:
+        raise CacheError('compiler project byte limit')
+    directory = files.absolute(directory)
+    inputs = tuple(files.absolute(path) for path in _inputs)
     output = files.absolute(output) if output is not None else None
     native = NativeCompiler(compiler if compiler is not None else default_compiler())
-    source = files.read(project, 1048576)
     input_hash = digest(source)
     key = digest(b'neonforge-compiler-cache-1\0' + bytes.fromhex(native.identity) + bytes.fromhex(input_hash))
-    if output is not None and _identity(output) in (_identity(project), _identity(native.executable)):
+    if output is not None and _identity(output) in tuple(_identity(path) for path in (*inputs, native.executable)):
         raise CacheError('compiler output cannot replace an input')
     with files.anchor(directory.parent):
         try:
@@ -99,7 +110,7 @@ def build_cache(project, directory, output=None, compiler=None, *, _fault=lambda
         except FileExistsError:
             pass
         with files.anchor(directory):
-            if files.is_within(project, directory) or files.is_within(native.executable, directory):
+            if any(files.is_within(path, directory) for path in (*inputs, native.executable)):
                 raise CacheError('compiler inputs must be outside the cache directory')
             if output is not None and files.is_within(output, directory):
                 raise CacheError('explicit output must be outside the cache directory')
@@ -124,8 +135,7 @@ def build_cache(project, directory, output=None, compiler=None, *, _fault=lambda
                     receipt = native.verify(artifact)
                     if receipt['input_sha256'] != input_hash:
                         raise CacheError('compiler artifact does not match the input')
-                if files.read(project, 1048576) != source:
-                    raise CacheError('project changed during cache operation')
+                _check()
                 native.unchanged()
                 if not hit:
                     _publish(entry, artifact, _fault, 'cache')

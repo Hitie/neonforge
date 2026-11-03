@@ -1,0 +1,8 @@
+module demo.main;
+import demo.math as math;
+
+const start:i64 = 21;
+
+fn answer()->i64 {
+    return math.twice(start);
+}

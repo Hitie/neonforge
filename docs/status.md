@@ -22,7 +22,7 @@ Development SDK 0.1.9. The full project remains unfinished.
 | Actual TweakDB edits | Not implemented |
 | Original offline resource catalog, typed composition, localization and appearance rules | Implemented and tested outside the game; see [resources](resources.md) |
 | Archive/resource/appearance/world/quest extensions | Not implemented |
-| Original offline compiler, typed IR, artifact validation and persistent cache | Implemented and tested outside the game; see [compiler](compiler.md) |
+| Original offline compiler, typed IR, artifacts, persistent cache and file-based build/watch tools | Implemented and tested outside the game; see [compiler](compiler.md) |
 | Game-script bytecode emission and engine integration | Not implemented |
 | Game UI, input and player/world services | Not implemented |
 

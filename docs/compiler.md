@@ -77,3 +77,26 @@ Damaged entries are rebuilt. Unsafe paths and unreadable or oversized entries fa
 Source-level C++ APIs are declared in `src/compiler.hpp`: `make_artifact(project_json)`, `load_artifact(artifact_json)` and `CompilerSession::reload_artifact(artifact_json)`. Artifact loading rechecks typed structures, source maps and hashes while skipping the source lexer/parser. `CompilerSession` publishes the checked IR only after the entire load succeeds. Equal IR identities retain the snapshot and generation, even if only project JSON formatting changed.
 
 Artifacts are unsigned developer files. Integrity hashes detect damage and do not authenticate a creator. Artifact input is limited to 20 MiB, 270336 JSON values and depth 64 including the wrapper. See the [artifact contract](design/compiler-artifacts.md). These checks do not establish game execution, power-loss durability or a compiler speed advantage.
+
+## File-based projects
+
+Use a workspace manifest to edit ordinary source files instead of JSON source strings:
+
+```json
+{"format":1,"files":["src/main.nfs","src/math.nfs"]}
+```
+
+Paths are relative to this manifest. They must be lowercase, safe relative `.nfs` paths without duplicates. The manifest accepts only `format` and `files`. It is limited to 64 KiB and 64 files; total source and the generated project must each fit the existing 1 MiB limit. Sources must be UTF-8. File order does not change the compiled project identity. Reads reject links, hard links, path traversal and alternate streams.
+
+```powershell
+python tools/compiler_workspace.py build examples/compiler/files/workspace.json compiler-cache --output file-example.nfc
+python tools/compiler_workspace.py watch examples/compiler/files/workspace.json compiler-cache --output file-example.nfc
+```
+
+The packaged tool automatically finds the packaged compiler. In a source checkout it uses `build/Release/nf_compiler.exe`, or pass `--compiler` explicitly. The cache parent and output parent directories must already exist. Sources and the manifest remain read-only, and every input is checked again before artifact publication. Output cannot replace an input.
+
+Watch mode polls every 250 ms and waits for 500 ms of settled content by default. Set `--poll-ms` and `--settle-ms` between 10 and 60000. `--iterations N` bounds the number of polls; zero watches until Ctrl+C. Unchanged content produces no repeated build events. Missing files, invalid source and failed builds preserve the last valid output. Operational failures retry after at least one second; source changes begin a new settle interval.
+
+Each event is one JSON line. Successful builds include `status`, `cache_hit`, cache/IR hashes and offline readiness flags. Errors contain `status:"error"` and `diagnostic` with `code`, `message` and optional `span`. Native source diagnostics retain virtual file paths and one-based UTF-8 byte line/column positions; they do not use UTF-16 editor offsets. A later successful event clears the preceding error. Standalone `build` failures go to standard error and exit nonzero; watch diagnostics are events on standard output and do not end the observer.
+
+Watching observes source changes, not external edits to the output artifact. A damaged or unrelated explicit output is refused rather than silently overwritten. This tool supplies editor-task commands; it is not a language server or an in-game hot-reload system. See the [workspace contract](design/compiler-workspaces.md).

@@ -1,0 +1,4 @@
+{
+  "format": 1,
+  "files": ["src/main.nfs", "src/math.nfs"]
+}
