@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.12 development SDK
+
+- Original native developer console with typed settings, atomic snapshot restore and bounded JSON-line commands.
+- Scoped physical-key bindings, conflict checks and a rebindable Backslash menu action.
+- Self-contained browser workbench with settings controls, rebinding and downloadable commands for native validation.
+
 ## 0.1.11 development SDK
 
 - Original offline bootstrap API and surrogate application with executable identity and host-readiness gates.

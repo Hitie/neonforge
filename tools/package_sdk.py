@@ -7,14 +7,14 @@ import struct
 import zipfile
 from pathlib import Path
 
-VERSION = '0.1.11-dev.1'
+VERSION = '0.1.12-dev.1'
 ROOT_FILES = {'.gitattributes', '.clang-format', '.gitignore', 'CMakeLists.txt', 'build.ps1', 'README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'CONTRIBUTING.md', 'SECURITY.md', '.github/CODEOWNERS', 'benchmarks/results/baseline.json', 'benchmarks/results/candidate.json'}
 DIRECTORIES = {
     'src': {'.cpp', '.hpp', '.h'},
     'include': {'.h', '.hpp'},
     'examples': {'.c', '.cpp', '.h', '.hpp', '.json', '.lua', '.nfs'},
     'third_party/lua': {'.c', '.h', '.hpp', '.txt', '.json'},
-    'tests': {'.c', '.cpp', '.h', '.hpp', '.py'},
+    'tests': {'.c', '.cpp', '.h', '.hpp', '.py', '.js'},
     'tools': {'.py'},
     'docs': {'.md'},
     'schemas': {'.json'},
@@ -119,7 +119,7 @@ def _checksums(entries):
 
 def build_distributions(source, build, output):
     source, build, output = Path(source).resolve(), Path(build).resolve(), Path(output).resolve()
-    binaries = {name: _native(build / name) for name in ['neonforge.exe', 'NeonForge.Core.dll', 'NeonForge.Bootstrap.dll', 'nf_bootstrap_harness.exe', 'nf_example.dll', 'nf_consumer.dll', 'nf_winmm_probe.exe', 'nf_benchmark.exe', 'nf_typed_example.exe', 'nf_jobs_example.exe', 'nf_script_benchmark.exe', 'nf_data.exe', 'nf_resources.exe', 'nf_compiler.exe']}
+    binaries = {name: _native(build / name) for name in ['neonforge.exe', 'NeonForge.Core.dll', 'NeonForge.Bootstrap.dll', 'nf_bootstrap_harness.exe', 'nf_console.exe', 'nf_example.dll', 'nf_consumer.dll', 'nf_winmm_probe.exe', 'nf_benchmark.exe', 'nf_typed_example.exe', 'nf_jobs_example.exe', 'nf_script_benchmark.exe', 'nf_data.exe', 'nf_resources.exe', 'nf_compiler.exe']}
     import_library = build / 'NeonForge.Core.lib'
     _regular(import_library)
     library_data = import_library.read_bytes()
@@ -153,6 +153,7 @@ def build_distributions(source, build, output):
         'runtime/NeonForge.Core.dll': binaries['NeonForge.Core.dll'],
         'runtime/NeonForge.Bootstrap.dll': binaries['NeonForge.Bootstrap.dll'],
         'runtime/nf_bootstrap_harness.exe': binaries['nf_bootstrap_harness.exe'],
+        'runtime/nf_console.exe': binaries['nf_console.exe'],
         'runtime/nf_typed_example.exe': binaries['nf_typed_example.exe'],
         'runtime/nf_jobs_example.exe': binaries['nf_jobs_example.exe'],
         'runtime/nf_script_benchmark.exe': binaries['nf_script_benchmark.exe'],
@@ -174,7 +175,7 @@ def build_distributions(source, build, output):
     for name, data in original.items():
         if name.startswith('include/'):
             sdk[name] = data
-        elif name.startswith(('examples/native/', 'examples/scripts/', 'examples/data/', 'examples/resources/', 'examples/compiler/')):
+        elif name.startswith(('examples/native/', 'examples/scripts/', 'examples/data/', 'examples/resources/', 'examples/compiler/', 'examples/console/')):
             sdk[name] = data
         elif name.startswith(('docs/', 'schemas/', 'adapters/', 'benchmarks/results/')) or name in {'tools/forge.py', 'tools/benchmark.py', 'tools/game_audit.py', 'tools/data_store.py', 'tools/windows_files.py', 'tools/compiler_cache.py', 'tools/compiler_workspace.py'}:
             sdk[name] = data
@@ -191,6 +192,8 @@ Run-Typed-Demo.cmd demonstrates signature lookup and typed native invocation fro
 Run runtime/nf_jobs_example.exe for copied worker input and creating-thread completion through the negotiated jobs API. See docs/worker-jobs.md. Background work remains independent of game threads and engine services.
 
 Run runtime/nf_bootstrap_harness.exe for the original offline surrogate and callback-slot adapter. It verifies startup, frame routing, restoration and runtime release. See docs/bootstrap-harness.md. This is not a Cyberpunk loader or a machine-code hook implementation.
+
+Use runtime/nf_console.exe check examples/console/original-workbench.json to validate settings and bindings. Run-Workbench.cmd opens a self-contained offline UI preview with a rebindable Backslash menu key and a downloadable native command queue. See docs/developer-console.md. Edits remain local; no game connection or automatic persistence is enabled.
 
 Run-Lua-Demo.cmd loads the original Lua provider/consumer packages, resolves typed calls and saves their result under data/lua-demo/. See docs/scripting.md. The host embeds pinned Lua 5.5.1; its MIT license and attribution are included.
 
@@ -214,6 +217,7 @@ SDK headers are under include/ and example source is under examples/native/. Set
 SHA256SUMS.txt verifies every other file in this package. Standalone tests do not establish in-game functionality or performance.
 '''.encode('utf-8')
     sdk['Run-Demo.cmd'] = b'@echo off\r\nsetlocal\r\npushd "%~dp0"\r\n"runtime\\neonforge.exe" run "examples\\mods" "data" --ticks 3\r\nset "nf_result=%ERRORLEVEL%"\r\necho.\r\nif not "%~1"=="--no-pause" pause\r\npopd\r\nexit /b %nf_result%\r\n'
+    sdk['Run-Workbench.cmd'] = b'@echo off\r\nsetlocal\r\npushd "%~dp0"\r\n"runtime\\nf_console.exe" preview "examples\\console\\original-workbench.json" > "workbench.html"\r\nset "nf_result=%ERRORLEVEL%"\r\nif not "%nf_result%"=="0" goto done\r\nstart "" "%~dp0workbench.html"\r\n:done\r\npopd\r\nexit /b %nf_result%\r\n'
     sdk['Run-Typed-Demo.cmd'] = b'@echo off\r\nsetlocal\r\npushd "%~dp0"\r\n"runtime\\nf_typed_example.exe"\r\nset "nf_result=%ERRORLEVEL%"\r\necho.\r\nif not "%~1"=="--no-pause" pause\r\npopd\r\nexit /b %nf_result%\r\n'
     sdk['Run-Lua-Demo.cmd'] = b'@echo off\r\nsetlocal\r\npushd "%~dp0"\r\n"runtime\\neonforge.exe" run "examples\\scripts" "data\\lua-demo" --ticks 3\r\nset "nf_result=%ERRORLEVEL%"\r\necho.\r\nif not "%~1"=="--no-pause" pause\r\npopd\r\nexit /b %nf_result%\r\n'
     sdk['Run-Data-Demo.cmd'] = b'@echo off\r\nsetlocal\r\npushd "%~dp0"\r\n"runtime\\nf_data.exe" plan "examples\\data\\original-items.json"\r\nif errorlevel 1 goto done\r\n"runtime\\nf_data.exe" apply "examples\\data\\original-items.json"\r\n:done\r\nset "nf_result=%ERRORLEVEL%"\r\necho.\r\nif not "%~1"=="--no-pause" pause\r\npopd\r\nexit /b %nf_result%\r\n'

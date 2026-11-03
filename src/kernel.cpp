@@ -1269,7 +1269,7 @@ const nf_api &kernel_api()
                                NF_ABI_VERSION,
                                0,
                                1,
-                               11,
+                               12,
                                0,
                                create,
                                destroy,

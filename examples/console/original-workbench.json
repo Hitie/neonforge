@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "title": "NEONFORGE Core",
+  "settings": [
+    {"id": "core.diagnostics", "label": "Diagnostic counters", "type": "boolean", "default": true},
+    {"id": "core.history_limit", "label": "Preferred history limit", "type": "integer", "default": 200, "min": 16, "max": 512},
+    {"id": "core.ui_scale", "label": "Preferred interface scale", "type": "number", "default": 1, "min": 0.75, "max": 2},
+    {"id": "example.label", "label": "Example profile label", "type": "string", "default": "Original workspace", "max_bytes": 96},
+    {"id": "example.verbosity", "label": "Example log detail", "type": "enum", "default": "normal", "choices": ["quiet", "normal", "verbose"]}
+  ],
+  "actions": [
+    {"id": "core.menu", "label": "Toggle workbench", "scope": "global", "binding": "Backslash"},
+    {"id": "example.inspect", "label": "Inspect example selection", "scope": "gameplay", "binding": "Ctrl+KeyI"},
+    {"id": "example.inspect_menu", "label": "Inspect example settings", "scope": "menu", "binding": "Ctrl+KeyI"},
+    {"id": "example.capture", "label": "Example capture action", "scope": "gameplay", "binding": null}
+  ]
+}

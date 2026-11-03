@@ -21,6 +21,25 @@ spec.loader.exec_module(package_sdk)
 
 
 class DistributionTests(unittest.TestCase):
+    def test_extracted_sdk_console_project_commands_and_preview(self):
+        result = package_sdk.build_distributions(SOURCE, BUILD, self.root / 'dist')
+        with zipfile.ZipFile(self.root / 'dist' / result['sdk']['name']) as archive:
+            archive.extractall(self.root / 'console-sdk')
+        sdk = next((self.root / 'console-sdk').iterdir())
+        binary = sdk / 'runtime/nf_console.exe'
+        project = sdk / 'examples/console/original-workbench.json'
+        self.assertTrue(binary.is_file() and project.is_file())
+        for mode in ('check', 'describe', 'preview'):
+            run = subprocess.run([str(binary), mode, str(project)], cwd=sdk, capture_output=True, timeout=20)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            if mode == 'preview':
+                self.assertIn(b"connect-src 'none'", run.stdout)
+            else:
+                self.assertFalse(json.loads(run.stdout)['game_tested'])
+        run = subprocess.run([str(binary), 'run', str(project)], input=b'{"op":"key","code":"Backslash","pressed":true}\n', cwd=sdk, capture_output=True, timeout=20)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertTrue(json.loads(run.stdout)['result']['menu_open'])
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='nf-distribution-', dir=BUILD)
         self.root = Path(self.temp.name)

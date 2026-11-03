@@ -36,6 +36,12 @@ try {
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\src\json.cpp') ($PSScriptRoot+'\src\manifest.cpp') ($PSScriptRoot+'\tests\package_tests.cpp') '/Fe:nf_package_tests.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common '/c' ($PSScriptRoot+'\src\developer_model.cpp') ($PSScriptRoot+'\src\developer_preview.cpp')
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\developer_tests.cpp') 'developer_model.obj' 'developer_preview.obj' 'json.obj' '/Fe:nf_developer_tests.exe'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common ($PSScriptRoot+'\src\developer_cli.cpp') 'developer_model.obj' 'developer_preview.obj' 'json.obj' '/Fe:nf_console.exe'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common '/c' ($PSScriptRoot+'\src\data_values.cpp') ($PSScriptRoot+'\src\data_model.cpp') ($PSScriptRoot+'\src\data_project.cpp') ($PSScriptRoot+'\src\data_authoring.cpp') ($PSScriptRoot+'\src\data_session.cpp')
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\data_tests.cpp') 'data_values.obj' 'data_model.obj' 'data_project.obj' 'data_authoring.obj' 'data_session.obj' 'json.obj' 'manifest.obj' '/Fe:nf_data_tests.exe'
@@ -120,6 +126,10 @@ try {
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\compiler_cache_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\compiler_workspace_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_kernel_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
+    & .\nf_developer_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
+    & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\developer_cli_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
+    $nodeExe=Get-Command node.exe -ErrorAction SilentlyContinue
+    if($nodeExe){ & $nodeExe.Source ($PSScriptRoot+'\tests\developer_preview_test.js') $dest;if($LASTEXITCODE){exit $LASTEXITCODE} }
     & .\nf_bootstrap_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_bootstrap_harness.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\bootstrap_cli_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
