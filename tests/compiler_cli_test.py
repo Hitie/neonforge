@@ -53,4 +53,15 @@ with tempfile.TemporaryDirectory(prefix='nf-compiler-',dir=build) as temp:
     assert missing.returncode==3 and not missing.stdout and json.loads(missing.stderr)['code']=='system'
 assert run().returncode==2 and run('compile').returncode==2 and run('emit',example).returncode==2
 assert example.read_bytes()==original
+packed=run('pack','-',data=original)
+assert packed.returncode==0,packed.stderr
+artifact=json.loads(packed.stdout)
+assert artifact['ir']==plan
+verified=run('verify','-',data=packed.stdout)
+assert verified.returncode==0,verified.stderr
+receipt=json.loads(verified.stdout)
+assert receipt['valid'] and receipt['cache_key']==plan['cache_key']
+unpacked=run('unpack','-',data=packed.stdout)
+assert unpacked.returncode==0 and unpacked.stdout==first.stdout,unpacked.stderr
+assert run('verify','-',data=packed.stdout[:-12]).returncode==1
 print('compiler CLI: passed')

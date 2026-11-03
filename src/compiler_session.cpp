@@ -6,12 +6,18 @@ void CompilerSession::check() const
     if (thread_ != std::this_thread::get_id())
         throw std::logic_error("compiler session requires its creating thread");
 }
-bool CompilerSession::reload(std::string_view source)
+bool CompilerSession::reload(std::string_view source) { return reload_input(source, false); }
+bool CompilerSession::reload_artifact(std::string_view source)
+{
+    return reload_input(source, true);
+}
+bool CompilerSession::reload_input(std::string_view source, bool artifact)
 {
     check();
     try
     {
-        auto candidate = std::make_shared<const Json>(compile_project(parse_json_exact(source)));
+        auto candidate = std::make_shared<const Json>(
+            artifact ? load_artifact(source).at("ir") : compile_project(parse_json_exact(source)));
         if (!plan_ || plan_->at("cache_key").string() != candidate->at("cache_key").string())
         {
             if (generation_ == UINT64_MAX)

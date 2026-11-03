@@ -59,3 +59,21 @@ The plan lists source hashes, modules, typed function bodies and a source map. F
 | Virtual path bytes | 240 |
 
 `CompilerSession` keeps the last valid plan when a reload fails, and must be used from the thread that created it.
+
+## Saved artifacts and cache
+
+`pack` reads a project and prints a versioned artifact containing its original JSON text, typed IR and integrity hashes. `verify` checks an artifact and prints a small receipt; `unpack` prints its checked IR. All three accept `-` for standard input. Native commands only read files; use the cache tool to save files atomically.
+
+```powershell
+python tools/compiler_cache.py build examples/compiler/original-project.json compiler-cache --output example.nfc
+.\runtime\nf_compiler.exe verify example.nfc
+.\runtime\nf_compiler.exe unpack example.nfc
+```
+
+In a source checkout, add `--compiler build/Release/nf_compiler.exe` if needed. A second identical cache build validates and reuses its entry. Source bytes and compiler bytes both participate in the cache key. Whitespace or object field order in the project JSON changes that key; the underlying IR key stays the same when the source strings are unchanged. Changes inside a source string, including comments, change both identities.
+
+Damaged entries are rebuilt. Unsafe paths and unreadable or oversized entries fail. The cache directory's parent must exist on a local fixed drive; linked paths and overlapping operations are refused. An existing explicit output must validate with the current compiler before replacement. Invalid input preserves the previous output. Interrupted staging files are ignored, and the next invocation recovers without manual cache repair. Old entries are retained; no automatic pruning is performed.
+
+Source-level C++ APIs are declared in `src/compiler.hpp`: `make_artifact(project_json)`, `load_artifact(artifact_json)` and `CompilerSession::reload_artifact(artifact_json)`. Artifact loading rechecks typed structures, source maps and hashes while skipping the source lexer/parser. `CompilerSession` publishes the checked IR only after the entire load succeeds. Equal IR identities retain the snapshot and generation, even if only project JSON formatting changed.
+
+Artifacts are unsigned developer files. Integrity hashes detect damage and do not authenticate a creator. Artifact input is limited to 20 MiB, 270336 JSON values and depth 64 including the wrapper. See the [artifact contract](design/compiler-artifacts.md). These checks do not establish game execution, power-loss durability or a compiler speed advantage.

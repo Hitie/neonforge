@@ -386,7 +386,7 @@ Json check_modules(std::vector<Module> modules)
     Json result(Json::Object{{"format", Json(1.0)},
                              {"mode", str("offline-typed-ir")},
                              {"language", str("neonforge-script-1")},
-                             {"compiler_version", str("0.1.9-dev.1")},
+                             {"compiler_version", str(std::string(compiler_version))},
                              {"modules", Json(std::move(output))},
                              {"source_files", Json(std::move(source_files))},
                              {"source_map", Json(std::move(source_map))},
@@ -403,6 +403,51 @@ Json check_modules(std::vector<Module> modules)
         fail("limit", "expanded compiler IR byte limit");
     return result;
 }
+std::vector<Source> project_sources(const Json &project)
+{
+    if (to_json(project).size() > 1048576)
+        fail("limit", "compiler project exceeds 1 MiB");
+    for (const auto &[key, value] : project.object())
+    {
+        (void)value;
+        if (key != "format" && key != "files")
+            fail("project", "unknown project field: " + key);
+    }
+    if (!nf::data::detail::exact_small_integer(project.at("format"), 1))
+        fail("project", "unsupported compiler project format");
+    const auto &files = project.at("files").array();
+    if (files.empty() || files.size() > 64)
+        fail("limit", "compiler requires 1..64 source files");
+    std::vector<Source> sources;
+    std::set<std::string, std::less<>> paths;
+    size_t total = 0;
+    for (const auto &file : files)
+    {
+        for (const auto &[key, value] : file.object())
+        {
+            (void)value;
+            if (key != "path" && key != "source")
+                fail("project", "unknown source-file field: " + key);
+        }
+        auto path = file.at("path").string();
+        if (!safe_relative_path(path) || !path.ends_with(".nfs"))
+            fail("path", "source path must be a safe relative .nfs path");
+        for (char c : path)
+            if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '/' || c == '.' ||
+                  c == '_' || c == '-'))
+                fail("path", "source path must use canonical lowercase ASCII");
+        if (!paths.insert(path).second)
+            fail("duplicate", "duplicate source path: " + path);
+        auto text = file.at("source").string();
+        if (text.size() > 1048576 - total)
+            fail("limit", "source byte limit");
+        total += text.size();
+        sources.push_back({std::move(path), std::move(text), {}});
+    }
+    std::sort(sources.begin(), sources.end(),
+              [](const auto &a, const auto &b) { return a.path < b.path; });
+    return sources;
+}
 } // namespace nf::compiler::detail
 namespace nf::compiler
 {
@@ -411,47 +456,8 @@ Json compile_project(const Json &project)
     using namespace detail;
     try
     {
-        if (to_json(project).size() > 1048576)
-            fail("limit", "compiler project exceeds 1 MiB");
-        for (const auto &[key, value] : project.object())
-        {
-            (void)value;
-            if (key != "format" && key != "files")
-                fail("project", "unknown project field: " + key);
-        }
-        if (!nf::data::detail::exact_small_integer(project.at("format"), 1))
-            fail("project", "unsupported compiler project format");
-        const auto &files = project.at("files").array();
-        if (files.empty() || files.size() > 64)
-            fail("limit", "compiler requires 1..64 source files");
-        std::vector<Source> sources;
-        std::set<std::string, std::less<>> paths;
-        size_t total = 0, tokens = 131072;
-        for (const auto &file : files)
-        {
-            for (const auto &[key, value] : file.object())
-            {
-                (void)value;
-                if (key != "path" && key != "source")
-                    fail("project", "unknown source-file field: " + key);
-            }
-            auto path = file.at("path").string();
-            if (!safe_relative_path(path) || !path.ends_with(".nfs"))
-                fail("path", "source path must be a safe relative .nfs path");
-            for (char c : path)
-                if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '/' || c == '.' ||
-                      c == '_' || c == '-'))
-                    fail("path", "source path must use canonical lowercase ASCII");
-            if (!paths.insert(path).second)
-                fail("duplicate", "duplicate source path: " + path);
-            auto text = file.at("source").string();
-            if (text.size() > 1048576 - total)
-                fail("limit", "source byte limit");
-            total += text.size();
-            sources.push_back({std::move(path), std::move(text), {}});
-        }
-        std::sort(sources.begin(), sources.end(),
-                  [](const auto &a, const auto &b) { return a.path < b.path; });
+        auto sources = project_sources(project);
+        size_t tokens = 131072;
         std::vector<Module> modules;
         for (auto &source : sources)
             modules.push_back(parse(std::move(source), tokens));

@@ -7,7 +7,7 @@ import struct
 import zipfile
 from pathlib import Path
 
-VERSION = '0.1.9-dev.1'
+VERSION = '0.1.9-dev.2'
 ROOT_FILES = {'.gitattributes', '.clang-format', '.gitignore', 'CMakeLists.txt', 'build.ps1', 'README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'CONTRIBUTING.md', 'SECURITY.md', '.github/CODEOWNERS', 'benchmarks/results/baseline.json', 'benchmarks/results/candidate.json'}
 DIRECTORIES = {
     'src': {'.cpp', '.hpp', '.h'},
@@ -167,7 +167,7 @@ def build_distributions(source, build, output):
             sdk[name] = data
         elif name.startswith(('examples/native/', 'examples/scripts/', 'examples/data/', 'examples/resources/', 'examples/compiler/')):
             sdk[name] = data
-        elif name.startswith(('docs/', 'schemas/', 'adapters/', 'benchmarks/results/')) or name in {'tools/forge.py', 'tools/benchmark.py', 'tools/game_audit.py', 'tools/data_store.py', 'tools/windows_files.py'}:
+        elif name.startswith(('docs/', 'schemas/', 'adapters/', 'benchmarks/results/')) or name in {'tools/forge.py', 'tools/benchmark.py', 'tools/game_audit.py', 'tools/data_store.py', 'tools/windows_files.py', 'tools/compiler_cache.py'}:
             sdk[name] = data
     sdk['README.md'] = f'''# NEONFORGE Core {VERSION} — standalone SDK
 
@@ -186,6 +186,8 @@ Run-Data-Demo.cmd previews an original typed database project, then prints its a
 Use runtime\\nf_resources.exe plan examples\\resources\\original-packages.json to compose the original resource example. See docs/resources.md for dependency checks, localization, appearance rules and cache identity. This command builds an offline catalog; it does not mount game archives.
 
 Use runtime\\nf_compiler.exe check examples\\compiler\\original-project.json to check the original compiler example. See docs/compiler.md. It emits typed IR, not game bytecode.
+
+Use python tools/compiler_cache.py build examples/compiler/original-project.json compiler-cache --output example.nfc for validated artifacts and restart-persistent caching. The native pack, verify and unpack commands also work without Python.
 
 Commands:
 

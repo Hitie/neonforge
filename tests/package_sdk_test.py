@@ -115,6 +115,19 @@ class DistributionTests(unittest.TestCase):
         self.assertEqual(json.loads(failed.stderr)['code'], 'type')
         self.assertEqual(example.read_bytes(), original)
 
+        tool = sdk / 'tools/compiler_cache.py'
+        self.assertTrue(tool.is_file(), 'compiler cache tool missing from SDK')
+        command = [sys.executable, str(tool), 'build', str(example), str(self.root / 'compiler-cache'), '--output', str(self.root / 'example.nfc')]
+        for expected_hit in (False, True):
+            cached = subprocess.run(command, capture_output=True, timeout=30)
+            self.assertEqual(cached.returncode, 0, cached.stderr)
+            self.assertEqual(json.loads(cached.stdout)['cache_hit'], expected_hit)
+        artifact = self.root / 'example.nfc'
+        verified = subprocess.run([str(binary), 'verify', str(artifact)], capture_output=True, timeout=30)
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+        self.assertEqual(json.loads(verified.stdout)['cache_key'], plan['cache_key'])
+        self.assertEqual(example.read_bytes(), original)
+
     def test_source_export_excludes_private_and_build_files(self):
         root = self.root / 'source'
         for name in ['src/owned.cpp', 'LICENSE', 'build/private.cpp', 'data/save.json', 'PROGRESS.md', 'game-file-inventory.csv', 'tools/__pycache__/secret.pyc', '.github/private-key']:

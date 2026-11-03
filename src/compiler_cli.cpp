@@ -10,7 +10,6 @@
 
 namespace
 {
-constexpr size_t input_limit = 1048576;
 std::string bounded(std::string value)
 {
     if (value.size() > 4096)
@@ -37,15 +36,19 @@ template <class Text> int run(int argc, Text **argv)
             result.push_back(static_cast<Text>(*value));
         return result;
     };
-    if (argc != 3 || (View(argv[1]) != text("compile") && View(argv[1]) != text("check")))
+    if (argc != 3 || (View(argv[1]) != text("compile") && View(argv[1]) != text("check") &&
+                      View(argv[1]) != text("pack") && View(argv[1]) != text("verify") &&
+                      View(argv[1]) != text("unpack")))
     {
-        std::cerr
-            << "NEONFORGE offline compiler\n  nf_compiler compile|check <project.json or ->\n";
+        std::cerr << "NEONFORGE offline compiler\n  nf_compiler compile|check|pack <project.json "
+                     "or ->\n  nf_compiler verify|unpack <artifact.json or ->\n";
         return 2;
     }
     try
     {
         bool streamed = View(argv[2]) == text("-");
+        bool artifact = View(argv[1]) == text("verify") || View(argv[1]) == text("unpack");
+        const size_t input_limit = artifact ? nf::compiler::artifact_byte_limit : 1048576;
 #ifdef _WIN32
         if (_setmode(_fileno(stdout), _O_BINARY) == -1 ||
             (streamed && _setmode(_fileno(stdin), _O_BINARY) == -1))
@@ -64,10 +67,26 @@ template <class Text> int run(int argc, Text **argv)
             throw std::runtime_error("compiler project read failure");
         if (source.size() > input_limit)
         {
-            failure("limit", "compiler project exceeds 1 MiB");
+            failure("limit", artifact ? "compiler artifact exceeds 20 MiB"
+                                      : "compiler project exceeds 1 MiB");
             return 1;
         }
-        auto result = nf::compiler::compile_project(nf::parse_json_exact(source));
+        auto result = artifact ? nf::compiler::load_artifact(source)
+                      : View(argv[1]) == text("pack")
+                          ? nf::compiler::make_artifact(source)
+                          : nf::compiler::compile_project(nf::parse_json_exact(source));
+        if (View(argv[1]) == text("verify"))
+            result = nf::Json(nf::Json::Object{{"valid", nf::Json(true)},
+                                               {"input_sha256", result.at("input_sha256")},
+                                               {"compiler_version", result.at("compiler_version")},
+                                               {"cache_key", result.at("ir").at("cache_key")},
+                                               {"engine_adapter_ready", nf::Json(false)},
+                                               {"game_tested", nf::Json(false)}});
+        else if (View(argv[1]) == text("unpack"))
+        {
+            auto ir = result.at("ir");
+            result = std::move(ir);
+        }
         if (View(argv[1]) == text("check"))
             result = nf::Json(nf::Json::Object{
                 {"valid", nf::Json(true)},

@@ -61,6 +61,7 @@ struct Module
     std::vector<Function> functions;
 };
 Module parse(Source source, size_t &remaining_tokens);
+std::vector<Source> project_sources(const Json &project);
 Json check_modules(std::vector<Module> modules);
 inline Json str(std::string value) { return Json(std::move(value)); }
 inline Json count(size_t value) { return str(std::to_string(value)); }

@@ -10,6 +10,8 @@ __pycache__/
 *.pdb
 .vs/
 public-evidence/
+compiler-cache/
+*.nfc
 dist/
 /test-results.xml
 /benchmark-results.json

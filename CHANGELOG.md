@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.9 development package revision 2
+
+- Validated compiler artifacts with native pack, verify and unpack commands.
+- Persistent compiler cache keyed by source and executable identity, with atomic output replacement and last-valid reloads.
+- Artifact and cache recovery checks, including process interruption and packaged SDK round trips.
+
 ## 0.1.9 development SDK
 
 - Original offline compiler with module resolution, typed checks, structural IR, source maps and deterministic cache identity.

@@ -255,4 +255,126 @@ TEST(compiler_project_diagnostics_are_bounded_utf8)
         CHECK(valid_utf8(message));
     }
 }
+Json artifact_fixture()
+{
+    return make_artifact(
+        to_json(project("module demo; const seed:i64=21; fn twice(x:i64)->i64{return x*2;} fn "
+                        "run(flag:bool)->i64{if(flag && true){return twice(seed);}else{return "
+                        "-9223372036854775808;}}")));
+}
+void reseal(Json &artifact)
+{
+    auto &root = std::get<Json::Object>(artifact.value);
+    root.erase("sha256");
+    root.emplace("sha256", Json(nf::resources::resource_digest(to_json(artifact))));
+}
+TEST(compiler_artifact_round_trip_and_identity)
+{
+    const auto artifact = artifact_fixture();
+    CHECK(to_json(load_artifact(to_json(artifact))) == to_json(artifact));
+    CHECK(artifact.at("input_sha256").string() ==
+          nf::resources::resource_digest(artifact.at("source_json").string()));
+    CHECK(to_json(artifact.at("ir")) ==
+          to_json(compile_project(parse_json_exact(artifact.at("source_json").string()))));
+    CHECK(to_json(artifact_fixture()) == to_json(artifact));
+}
+TEST(compiler_artifact_rejects_corruption_versions_and_shape)
+{
+    auto original = artifact_fixture();
+    for (auto field : {"sha256", "input_sha256", "compiler_version", "kind"})
+    {
+        auto changed = original;
+        std::get<Json::Object>(changed.value).at(field) = Json(std::string("changed"));
+        if (std::string(field) != "sha256")
+            reseal(changed);
+        rejects<CompileError>([&] { load_artifact(to_json(changed)); });
+    }
+    auto changed = original;
+    std::get<Json::Object>(changed.value).emplace("extra", Json(true));
+    reseal(changed);
+    rejects<CompileError>([&] { load_artifact(to_json(changed)); });
+    rejects<CompileError>([] { load_artifact("{"); });
+    rejects<CompileError>([] { load_artifact(std::string(20 * 1048576 + 1, ' ')); });
+}
+TEST(compiler_artifact_rechecks_rehashed_typed_ir)
+{
+    const auto original = artifact_fixture();
+    for (int variant = 0; variant < 6; ++variant)
+    {
+        auto changed = original;
+        auto &ir = std::get<Json::Object>(std::get<Json::Object>(changed.value).at("ir").value);
+        auto &module =
+            std::get<Json::Object>(std::get<Json::Array>(ir.at("modules").value)[0].value);
+        auto &fn =
+            std::get<Json::Object>(std::get<Json::Array>(module.at("functions").value)[0].value);
+        if (variant == 0)
+            fn.at("return_type") = Json(std::string("bool"));
+        if (variant == 1)
+            fn.at("name") = Json(std::string("return"));
+        if (variant == 2)
+            std::get<Json::Object>(std::get<Json::Array>(fn.at("parameters").value)[0].value)
+                .at("type") = Json(std::string("void"));
+        if (variant == 3)
+            ir.at("engine_adapter_ready") = Json(true);
+        if (variant == 4)
+            std::get<Json::Object>(ir.at("source_map").value).emplace("orphan", Json(nullptr));
+        if (variant == 5)
+            fn.emplace("unknown", Json(true));
+        reseal(changed);
+        rejects<CompileError>([&] { load_artifact(to_json(changed)); });
+    }
+}
+TEST(compiler_artifact_rejects_invalid_locations_and_retains_session)
+{
+    auto artifact = artifact_fixture();
+    CompilerSession session;
+    CHECK(session.reload_artifact(to_json(artifact)));
+    const auto old = session.snapshot();
+    CHECK(session.generation() == 1 && session.reload_artifact(to_json(artifact)) &&
+          session.generation() == 1);
+    auto &ir = std::get<Json::Object>(std::get<Json::Object>(artifact.value).at("ir").value);
+    auto &map = std::get<Json::Object>(ir.at("source_map").value);
+    std::get<Json::Object>(map.begin()->second.value).at("end") = Json(std::string("999999"));
+    reseal(artifact);
+    CHECK(!session.reload_artifact(to_json(artifact)));
+    CHECK(session.snapshot() == old && session.generation() == 1 && !session.error().empty());
+    CHECK(!session.reload_artifact("{"));
+    CHECK(session.snapshot() == old);
+}
+TEST(compiler_artifact_depth_failures_are_structured)
+{
+    bool limited = false;
+    for (int n = 40; n < 65; ++n)
+    {
+        std::string expression = "1";
+        for (int i = 0; i < n; ++i)
+            expression += "+1";
+        auto p = project("module demo; fn answer()->i64{return " + expression + ";}");
+        try
+        {
+            compile_project(p);
+        }
+        catch (const CompileError &)
+        {
+            continue;
+        }
+        try
+        {
+            auto artifact = make_artifact(to_json(p));
+            load_artifact(to_json(artifact));
+        }
+        catch (const CompileError &)
+        {
+            limited = true;
+        }
+    }
+    CHECK(limited);
+}
+TEST(compiler_artifact_round_trip_preserves_constant_order_and_void_calls)
+{
+    auto input = to_json(project("module demo; const z:string=\"夜\"; const a:bool=false; fn "
+                                 "sink(x:string)->void{return;} fn run()->void{sink(z);}"));
+    auto artifact = make_artifact(input);
+    CHECK(to_json(load_artifact(to_json(artifact))) == to_json(artifact));
+}
 int main() { return run_tests(); }

@@ -49,9 +49,9 @@ try {
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\src\resource_cli.cpp') @resourceObjects '/Fe:nf_resources.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
-  & ($bin+'\cl.exe') @common '/c' ($PSScriptRoot+'\src\compiler_parse.cpp') ($PSScriptRoot+'\src\compiler_check.cpp') ($PSScriptRoot+'\src\compiler_session.cpp')
+  & ($bin+'\cl.exe') @common '/c' ($PSScriptRoot+'\src\compiler_parse.cpp') ($PSScriptRoot+'\src\compiler_check.cpp') ($PSScriptRoot+'\src\compiler_session.cpp') ($PSScriptRoot+'\src\compiler_artifact.cpp')
   if($LASTEXITCODE){exit $LASTEXITCODE}
-  $compilerObjects=@('compiler_parse.obj','compiler_check.obj','compiler_session.obj')+$resourceObjects
+  $compilerObjects=@('compiler_parse.obj','compiler_check.obj','compiler_session.obj','compiler_artifact.obj')+$resourceObjects
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\compiler_tests.cpp') @compilerObjects '/Fe:nf_compiler_tests.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\src\compiler_cli.cpp') @compilerObjects '/Fe:nf_compiler.exe'
@@ -103,6 +103,7 @@ try {
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\resource_cli_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_compiler_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\compiler_cli_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
+    & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\compiler_cache_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_kernel_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_script_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_typed_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
