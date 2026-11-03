@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.13 development SDK
+
+- Named offline package profiles with explicit selection and receipt-owned updates/uninstall.
+- Process-held manager locking and persistent before/after images for restartable interruption recovery.
+- Checked handle-based publication, conflict preservation and process-kill coverage for package and profile operations.
+
 ## 0.1.12 development SDK
 
 - Original native developer console with typed settings, atomic snapshot restore and bounded JSON-line commands.

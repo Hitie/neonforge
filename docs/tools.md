@@ -24,11 +24,11 @@ Generate C source and build it with the shipped header. Set `NEONFORGE_SDK` to t
 
 Packages contain a root `manifest.json`, its declared relative DLL or Lua entry and other owned files. Use a ZIP with relative forward-slash paths. Links, encrypted entries, path traversal, Windows device names, streams and case-colliding names are refused. Limits are 10,000 entries, 256 MiB per file and 512 MiB total uncompressed data. Schema validation checks nested dependency/capability types, versions and fields before file mutation.
 
-The manager confines packages to `<root>/neonforge/mods/<mod-id>` and receipts to `<root>/neonforge/receipts`. Updates reject modified or unowned replacement targets. Uninstall removes only matching owned hashes; modified and untracked files are preserved. Review the dry-run result before using the developer-preview installer on a valuable profile.
+The default profile confines packages to `<root>/neonforge/mods/<mod-id>` and receipts to `<root>/neonforge/receipts`. Named profiles use separate mod/receipt directories. Updates reject modified or unowned replacement targets. Uninstall removes only matching owned hashes; modified and untracked files are preserved. See [package profiles and recovery](package-profiles.md) for selection and Windows filesystem requirements.
 
-## Rollback boundary
+## Interruption recovery
 
-Normal Python/I/O failures during replacement trigger rollback; tests inject a replacement failure and verify prior files and receipt. This is not a power-loss/process-kill guarantee. A killed process may leave `.manager.lock` and `.transactions/nf-*/journal.json` plus before-images. There is no automatic recovery command in this build. Preserve those files and inspect the journal/before-images before manual recovery; do not blindly delete them or rerun an update over a partially changed installation. Do not run package operations concurrently with native modules using those files. Reparse checks are not a claim of adversarial race-free confinement.
+Package changes use persisted before/after images, a format-2 journal and terminal markers. Normal mutations recover interrupted work before planning their changes. `python tools/forge.py recover --root <offline-directory>` runs recovery explicitly. Tests terminate actual worker processes during preparation, publication, commit, rollback and cleanup. Modified targets or damaged/unknown recovery state block changes and retain evidence. An empty `.manager.lock` file is normal; its OS lock is released by process exit. Older lock/journal formats require manual review. Do not mutate loaded native-module files. Hardware power loss and hostile same-account interference remain outside this qualification.
 
 ## Settings migration
 

@@ -21,6 +21,30 @@ spec.loader.exec_module(package_sdk)
 
 
 class DistributionTests(unittest.TestCase):
+    def test_extracted_package_profiles_and_recovery_tools(self):
+        result = package_sdk.build_distributions(SOURCE, BUILD, self.root / 'dist')
+        with zipfile.ZipFile(self.root / 'dist' / result['sdk']['name']) as archive:
+            archive.extractall(self.root / 'profile-sdk')
+        sdk = next((self.root / 'profile-sdk').iterdir())
+        store=self.root/'managed';store.mkdir()
+        package=self.root/'original.zip'
+        with zipfile.ZipFile(package,'w') as archive:
+            archive.writestr('manifest.json',json.dumps(dict(id='example.profile',name='Original profile',version='1.0.0',api=1,entry='plugin.dll')))
+            archive.writestr('plugin.dll',b'original offline payload')
+        def run(*args):
+            result=subprocess.run([sys.executable,str(sdk/'tools/forge.py'),*map(str,args),'--root',str(store)],capture_output=True,timeout=30,cwd=sdk)
+            self.assertEqual(result.returncode,0,result.stderr)
+            return json.loads(result.stdout)
+        self.assertTrue(run('profile-create','testing')['created'])
+        self.assertEqual(run('profile-select','testing')['selected'],'testing')
+        self.assertEqual(run('install',package)['profile'],'testing')
+        payload=store/'neonforge/profiles/testing/mods/example.profile/plugin.dll'
+        self.assertEqual(payload.read_bytes(),b'original offline payload')
+        self.assertEqual(run('recover')['recovered'],0)
+        self.assertEqual(run('profiles')['selected'],'testing')
+        self.assertEqual(run('uninstall','example.profile')['removed'],2)
+        self.assertFalse(payload.exists())
+
     def test_extracted_sdk_console_project_commands_and_preview(self):
         result = package_sdk.build_distributions(SOURCE, BUILD, self.root / 'dist')
         with zipfile.ZipFile(self.root / 'dist' / result['sdk']['name']) as archive:

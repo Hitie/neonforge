@@ -1,6 +1,6 @@
 # Capability and evidence status
 
-Development SDK 0.1.12. The full project remains unfinished.
+Development SDK 0.1.13. The full project remains unfinished.
 
 | Area | Current state |
 | --- | --- |
@@ -11,7 +11,7 @@ Development SDK 0.1.12. The full project remains unfinished.
 | Typed values, function signatures and native invocation | Implemented and tested outside the game; see [typed-calls.md](typed-calls.md) |
 | Settings, structured logs and mod metrics | Implemented and tested outside the game |
 | Indexed events, direct task cancellation and real-DLL benchmarks | Implemented and tested outside the game; see performance.md |
-| Package receipts, preservation and exception rollback | Developer preview; real-filesystem tests, no hard process-kill recovery |
+| Package receipts, preservation, named profiles and interruption recovery | Implemented and tested on offline Windows fixtures, including process-kill/recovery tests; power-loss and game deployment qualification pending; see [package profiles](package-profiles.md) |
 | Settings migration and project generation | Implemented developer tools, tested outside the game |
 | Exact-build/PE/address diagnostics | Read-only identity/metadata tooling; no validated engine call map |
 | Windows WINMM export probe | System-library experiment; no game bootstrap qualification |

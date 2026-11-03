@@ -221,6 +221,20 @@ def canonical_directory(path):
         finally: _win.CloseHandle(handle)
 
 
+@contextmanager
+def pinned_file(path, limit):
+    """Read and retain the exact regular file against writes/deletion until moved."""
+    with _stream(path, 0x80010000, 1, 3, 'rb') as stream:
+        data = stream.read(limit + 1)
+        if len(data) > limit: raise FileError('file byte limit exceeded')
+        yield _Pinned(path, msvcrt.get_osfhandle(stream.fileno())), data
+
+
+def discard_directory(pinned):
+    """Delete an already verified, pinned empty directory by its open handle."""
+    _discard(pinned.handle)
+
+
 def is_within(source, root):
     source, root = absolute(source), absolute(root)
     parent = canonical_directory(source.parent)

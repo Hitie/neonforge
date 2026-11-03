@@ -6,13 +6,13 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import stat
 import struct
 import sys
 import tempfile
 import zlib
 import zipfile
+import package_transactions as transactions
 
 class ForgeError(RuntimeError):
     pass
@@ -131,31 +131,26 @@ def inspect_package(package):
         if isinstance(e,ForgeError):raise
         raise ForgeError('cannot inspect package: '+str(e)) from e
 
-def _receipt(path,mod_id):
-    if not path.exists():return {'format':1,'id':mod_id,'files':{}}
+def _receipt(path,mod_id,with_digest=False):
+    if not path.exists():
+        empty={'format':1,'id':mod_id,'files':{}}
+        return (empty,None) if with_digest else empty
     _no_links(path)
     if path.stat().st_size>2*1024*1024:raise ForgeError('receipt exceeds size limit')
-    d=_json(path.read_bytes())
-    if not isinstance(d,dict) or d.get('format')!=1 or d.get('id')!=mod_id or not isinstance(d.get('files'),dict):raise ForgeError('invalid ownership receipt')
+    raw=transactions.files.read(path,2*1024*1024);d=_json(raw)
+    if not isinstance(d,dict) or type(d.get('format')) is not int or d.get('format')!=1 or d.get('id')!=mod_id or not isinstance(d.get('files'),dict):raise ForgeError('invalid ownership receipt')
     seen=set()
     for name,digest in d['files'].items():
         _safe(name)
         if name.casefold() in seen or not isinstance(digest,str) or not SHA.fullmatch(digest):raise ForgeError('invalid receipt file/hash')
         seen.add(name.casefold())
-    return d
+    return (d,hashlib.sha256(raw).hexdigest()) if with_digest else d
 
 @contextmanager
 def _lock(root):
-    base=_no_links(root/'neonforge');base.mkdir(exist_ok=True)
-    lock=base/'.manager.lock';_no_links(lock)
-    try:fd=os.open(lock,os.O_CREAT|os.O_EXCL|os.O_WRONLY)
-    except FileExistsError as e:raise ForgeError('manager lock already exists; another operation or interrupted process needs attention') from e
     try:
-        os.write(fd,str(os.getpid()).encode('ascii'));os.fsync(fd);os.close(fd);fd=None
-        yield
-    finally:
-        if fd is not None:os.close(fd)
-        lock.unlink()
+        with transactions.Manager(root).locked() as manager:yield manager
+    except (transactions.TransactionError,transactions.files.FileError) as e:raise ForgeError(str(e)) from e
 
 def _atomic(path,data):
     path=_no_links(path);path.parent.mkdir(parents=True,exist_ok=True);_no_links(path.parent)
@@ -166,88 +161,123 @@ def _atomic(path,data):
     finally:
         if Path(temp).exists():Path(temp).unlink()
 
-def _apply(root,writes,deletes):
-    base=_no_links(root/'neonforge/.transactions');base.mkdir(parents=True,exist_ok=True)
-    tx=Path(tempfile.mkdtemp(prefix='nf-',dir=base));backups={};applied=[];retain=False
-    try:
-        targets=sorted(set(writes)|set(deletes),key=str)
-        for i,target in enumerate(targets):
-            _no_links(target)
-            if target.exists() and not target.is_file():raise ForgeError('target is not a regular file: '+str(target))
-            old=target.read_bytes() if target.exists() else None;backups[target]=old
-            if old is not None:(tx/f'{i}.before').write_bytes(old)
-        journal={'format':1,'state':'prepared','targets':[{'path':str(p.relative_to(root)).replace('\\','/'),'backup':f'{i}.before' if backups[p] is not None else None,'sha256':hashlib.sha256(backups[p]).hexdigest() if backups[p] is not None else None} for i,p in enumerate(targets)]}
-        (tx/'journal.json').write_bytes(_encode(journal))
-        for target in targets:
-            applied.append(target)
-            if target in writes:_atomic(target,writes[target])
-            elif target.exists():target.unlink()
-    except Exception as original:
-        try:
-            for target in reversed(applied):
-                old=backups[target]
-                if old is None:
-                    _no_links(target)
-                    if target.exists():target.unlink()
-                else:_atomic(target,old)
-        except Exception as rollback:
-            retain=True
-            raise ForgeError(f'operation failed and rollback needs recovery; retained {tx}: {rollback}') from original
-        raise ForgeError('operation rolled back: '+str(original)) from original
-    finally:
-        if not retain:
-            resolved=tx.resolve();allowed=base.resolve()
-            if resolved.parent!=allowed or not resolved.name.startswith('nf-'):raise ForgeError('refusing cleanup outside owned transaction directory')
-            shutil.rmtree(resolved)
+def _pending(root):
+    folder=_no_links(root/'neonforge/.transactions')
+    if folder.exists() and any(folder.iterdir()):raise ForgeError('pending package recovery; run recover first')
 
-def install(package,root,dry_run=False):
+def _profile_name(name):
+    try:return transactions._profile(name)
+    except transactions.TransactionError as e:raise ForgeError(str(e)) from e
+
+def _scope(root,profile=None):
+    base=_no_links(root/'neonforge')
+    if profile is None:
+        marker=_no_links(base/'active-profile.json')
+        if marker.exists():
+            selected=_json(transactions.files.read(marker,4096))
+            if not isinstance(selected,dict) or set(selected)!={'format','kind','profile'} or type(selected['format']) is not int or selected['format']!=1 or selected['kind']!='neonforge.profile-selection':raise ForgeError('invalid profile selection')
+            profile=selected['profile']
+        else:profile='default'
+    _profile_name(profile)
+    if profile=='default':return base,profile
+    home=_no_links(base/'profiles'/profile);marker=_no_links(home/'profile.json')
+    if not marker.exists():raise ForgeError('profile does not exist')
+    value=_json(transactions.files.read(marker,4096))
+    if value!={'format':1,'kind':'neonforge.profile','name':profile} or type(value.get('format')) is not int:raise ForgeError('invalid profile marker')
+    return home,profile
+
+def recover(root):
+    root=_no_links(root)
+    with _lock(root) as manager:return {'recovered':manager.recovered}
+
+def profile_create(root,name):
+    _profile_name(name)
+    if name=='default':raise ForgeError('default profile already exists')
+    root=_no_links(root)
+    with _lock(root) as manager:
+        home=_no_links(root/'neonforge/profiles'/name)
+        if home.exists() and any(home.iterdir()):raise ForgeError('profile directory is not empty')
+        marker=home/'profile.json'
+        manager.apply({marker:_encode({'format':1,'kind':'neonforge.profile','name':name})},[],{marker:None})
+    return {'profile':name,'created':True}
+
+def profile_select(root,name):
+    _profile_name(name);root=_no_links(root)
+    with _lock(root) as manager:
+        _scope(root,name);marker=root/'neonforge/active-profile.json'
+        previous=manager._read(marker)
+        if previous is not None:_scope(root)
+        manager.apply({marker:_encode({'format':1,'kind':'neonforge.profile-selection','profile':name})},[],{marker:transactions._digest(previous)})
+    return {'selected':name}
+
+def profile_list(root):
     root=_no_links(root)
     if not root.is_dir():raise ForgeError('installation root must already be a directory')
-    candidate=inspect_package(package);m=candidate['manifest'];target=root/'neonforge/mods'/m['id'];receipt=root/'neonforge/receipts'/(m['id']+'.json')
+    _pending(root);_,selected=_scope(root)
+    folder=_no_links(root/'neonforge/profiles');names=['default']
+    if folder.exists():
+        for home in sorted(folder.iterdir()):
+            _no_links(home);_profile_name(home.name)
+            if not home.is_dir():raise ForgeError('invalid profile directory')
+            if not any(home.iterdir()):continue
+            _scope(root,home.name);names.append(home.name)
+    return {'profiles':names,'selected':selected}
+
+def install(package,root,dry_run=False,profile=None):
+    if profile is not None:_profile_name(profile)
+    root=_no_links(root)
+    if not root.is_dir():raise ForgeError('installation root must already be a directory')
+    candidate=inspect_package(package);m=candidate['manifest']
     def plan():
-        _no_links(target);_no_links(receipt);previous=_receipt(receipt,m['id']);old=previous['files'];writes={};deletes=[];preserved=[]
+        home,selected=_scope(root,profile);target=home/'mods'/m['id'];receipt=home/'receipts'/(m['id']+'.json')
+        _no_links(target);_no_links(receipt);previous,receipt_hash=_receipt(receipt,m['id'],True);old=previous['files'];writes={};deletes=[];preserved=[];expected={receipt:receipt_hash}
         for name,digest in candidate['files'].items():
             file=_no_links(target/name)
             if file.exists() and (name not in old or _hash(file)!=old[name]):raise ForgeError('unowned or locally modified file preserved: '+name)
             writes[file]=name
+            expected[file]=old[name] if file.exists() else None
         residual={}
         for name,digest in old.items():
             if name in candidate['files']:continue
             file=_no_links(target/name)
             if file.exists():
-                if _hash(file)==digest:deletes.append(file)
+                if _hash(file)==digest:deletes.append(file);expected[file]=digest
                 else:preserved.append(name);residual[name]=digest
-        result={'action':'update' if receipt.exists() else 'install','id':m['id'],'version':m['version'],'owned_files':len(candidate['files']),'preserved':preserved,'dry_run':dry_run}
-        return writes,deletes,residual,result
-    if dry_run:return plan()[3]
-    with _lock(root):
-        writes,deletes,residual,result=plan()
+        result={'action':'update' if receipt.exists() else 'install','id':m['id'],'version':m['version'],'profile':selected,'owned_files':len(candidate['files']),'preserved':preserved,'dry_run':dry_run}
+        return writes,deletes,residual,result,target,receipt,expected
+    if dry_run:_pending(root);return plan()[3]
+    with _lock(root) as manager:
+        writes,deletes,residual,result,target,receipt,expected=plan()
         with zipfile.ZipFile(package) as archive:
             contents={path:archive.read(name) for path,name in writes.items()}
         for path,data in contents.items():
             if hashlib.sha256(data).hexdigest()!=candidate['files'][str(path.relative_to(target)).replace('\\','/')]:raise ForgeError('package changed during installation')
         contents[receipt]=_encode({'format':1,'id':m['id'],'version':m['version'],'files':{**residual,**candidate['files']}})
-        _apply(root,contents,deletes)
+        manager.apply(contents,deletes,expected)
         return result
 
-def uninstall(mod_id,root,dry_run=False):
+def uninstall(mod_id,root,dry_run=False,profile=None):
+    if profile is not None:_profile_name(profile)
     if not ID.fullmatch(mod_id):raise ForgeError('invalid mod ID')
-    root=_no_links(root);target=root/'neonforge/mods'/mod_id;receipt=root/'neonforge/receipts'/(mod_id+'.json')
+    root=_no_links(root)
+    if not root.is_dir():raise ForgeError('installation root must already be a directory')
     def plan():
-        _no_links(receipt);old=_receipt(receipt,mod_id);deletes=[];preserved={}
+        home,selected=_scope(root,profile);target=home/'mods'/mod_id;receipt=home/'receipts'/(mod_id+'.json')
+        _no_links(receipt);old,receipt_hash=_receipt(receipt,mod_id,True);deletes=[];preserved={};expected={}
         for name,digest in old['files'].items():
             file=_no_links(target/name)
             if file.exists():
-                if _hash(file)==digest:deletes.append(file)
+                if _hash(file)==digest:deletes.append(file);expected[file]=digest
                 else:preserved[name]=digest
-        result={'action':'uninstall','id':mod_id,'removed':len(deletes),'preserved':sorted(preserved),'dry_run':dry_run}
+        result={'action':'uninstall','id':mod_id,'profile':selected,'removed':len(deletes),'preserved':sorted(preserved),'dry_run':dry_run}
         writes={}
         if preserved:writes[receipt]=_encode({**old,'files':preserved})
         elif receipt.exists():deletes.append(receipt)
-        return writes,deletes,result
-    if dry_run:return plan()[2]
-    with _lock(root):
-        writes,deletes,result=plan();_apply(root,writes,deletes);return result
+        if receipt in writes or receipt in deletes:expected[receipt]=receipt_hash
+        return writes,deletes,result,expected
+    if dry_run:_pending(root);return plan()[2]
+    with _lock(root) as manager:
+        writes,deletes,result,expected=plan();manager.apply(writes,deletes,expected);return result
 
 def migrate_settings(file,from_version,to_version,renames,defaults):
     file=_no_links(file)
@@ -340,17 +370,26 @@ def main():
     p=sub.add_parser('inspect');p.add_argument('package',type=Path)
     for command in ('install','uninstall'):
         p=sub.add_parser(command);p.add_argument('package' if command=='install' else 'mod_id');p.add_argument('--root',type=Path,required=True);p.add_argument('--dry-run',action='store_true')
+        p.add_argument('--profile')
+    for command in ('recover','profiles','profile-create','profile-select'):
+        p=sub.add_parser(command);p.add_argument('--root',type=Path,required=True)
+        if command in ('profile-create','profile-select'):p.add_argument('profile')
     p=sub.add_parser('new');p.add_argument('directory',type=Path);p.add_argument('--id',required=True);p.add_argument('--name',required=True)
     p=sub.add_parser('doctor');p.add_argument('game_root',type=Path);p.add_argument('--baseline',type=Path,default=Path(__file__).resolve().parents[1]/'adapters/steam-2.5-26161058.json')
     p=sub.add_parser('migrate-settings');p.add_argument('file',type=Path);p.add_argument('--from-version',type=int,required=True);p.add_argument('--to-version',type=int,required=True);p.add_argument('--renames',default='{}');p.add_argument('--defaults',default='{}')
     args=parser.parse_args()
     try:
         if args.command=='inspect':result=inspect_package(args.package)
-        elif args.command=='install':result=install(Path(args.package),args.root,args.dry_run)
-        elif args.command=='uninstall':result=uninstall(args.mod_id,args.root,args.dry_run)
+        elif args.command=='install':result=install(Path(args.package),args.root,args.dry_run,args.profile)
+        elif args.command=='uninstall':result=uninstall(args.mod_id,args.root,args.dry_run,args.profile)
+        elif args.command=='recover':result=recover(args.root)
+        elif args.command=='profiles':result=profile_list(args.root)
+        elif args.command=='profile-create':result=profile_create(args.root,args.profile)
+        elif args.command=='profile-select':result=profile_select(args.root,args.profile)
         elif args.command=='new':result=scaffold(args.directory,args.id,args.name)
         elif args.command=='doctor':result=doctor(args.game_root,args.baseline)
         else:result=migrate_settings(args.file,args.from_version,args.to_version,_json(args.renames),_json(args.defaults))
         print(json.dumps(result,indent=2,ensure_ascii=False));return 0
+    except (transactions.TransactionError,transactions.files.FileError):print('NEONFORGE: checked package state could not be accessed',file=sys.stderr);return 1
     except (ForgeError,OSError) as e:print('NEONFORGE: '+str(e),file=sys.stderr);return 1
 if __name__=='__main__':raise SystemExit(main())

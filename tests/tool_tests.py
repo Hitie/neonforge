@@ -1,6 +1,7 @@
-import importlib.util, json, tempfile, unittest, zipfile, os, struct
+import importlib.util, json, tempfile, unittest, zipfile, os, struct, sys
 from pathlib import Path
 from unittest.mock import patch
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
 spec=importlib.util.spec_from_file_location('forge',Path(__file__).resolve().parents[1]/'tools/forge.py')
 forge=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(forge)
@@ -32,12 +33,11 @@ class Tools(unittest.TestCase):
    i=zipfile.ZipInfo('link');i.create_system=3;i.external_attr=(0o120777<<16);z.writestr(i,'outside')
   with self.assertRaises(forge.ForgeError):forge.inspect_package(p)
  def test_install_rolls_back_after_filesystem_failure(self):
-  p=self.package({'extra.txt':b'old'});game=self.root/'game';game.mkdir();forge.install(p,game);target=game/'neonforge/mods/com.test.example';old_receipt=(game/'neonforge/receipts/com.test.example.json').read_bytes();p=self.package({'extra.txt':b'new','second.txt':b'new'});real=os.replace;calls=0
-  def fail_once(src,dst):
-   nonlocal calls;calls+=1
-   if calls==2:raise OSError('simulated interrupted replace')
-   return real(src,dst)
-  with patch.object(forge.os,'replace',side_effect=fail_once):
+  p=self.package({'extra.txt':b'old'});game=self.root/'game';game.mkdir();forge.install(p,game);target=game/'neonforge/mods/com.test.example';old_receipt=(game/'neonforge/receipts/com.test.example.json').read_bytes();p=self.package({'extra.txt':b'new','second.txt':b'new'});failed=False
+  def fail_once(stage):
+   nonlocal failed
+   if stage=='apply:published:1' and not failed:failed=True;raise OSError('simulated interrupted publication')
+  with patch.object(forge.transactions,'_fault',side_effect=fail_once):
    with self.assertRaises(forge.ForgeError):forge.install(p,game)
   self.assertEqual((target/'extra.txt').read_bytes(),b'old');self.assertFalse((target/'second.txt').exists());self.assertEqual((game/'neonforge/receipts/com.test.example.json').read_bytes(),old_receipt)
  def test_receipt_cannot_escape_ownership(self):
