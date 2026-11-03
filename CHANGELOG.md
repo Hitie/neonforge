@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.9 development SDK
+
+- Original offline compiler with module resolution, typed checks, structural IR, source maps and deterministic cache identity.
+- Native compiler commands, original examples and last-valid compiler sessions.
+- Stricter Windows package paths, simultaneous settings renames and clearer malformed-package diagnostics.
+
 ## 0.1.8 development package revision 2
 
 - Design notes now describe component contracts and validation cases.

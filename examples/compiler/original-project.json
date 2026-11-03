@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "files": [
+    {
+      "path": "src/main.nfs",
+      "source": "module demo.main;\nimport demo.math as math;\n\nconst start:i64 = 21;\n\nfn answer()->i64 {\n    return math.twice(start);\n}\n\nfn safe_divide(top:i64, bottom:i64)->i64 {\n    if (bottom == 0) {\n        return 0;\n    } else {\n        return top / bottom;\n    }\n}\n"
+    },
+    {
+      "path": "src/math.nfs",
+      "source": "module demo.math;\n\nfn twice(value:i64)->i64 {\n    return value * 2;\n}\n"
+    }
+  ]
+}

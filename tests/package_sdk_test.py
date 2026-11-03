@@ -90,6 +90,31 @@ class DistributionTests(unittest.TestCase):
         self.assertEqual(run.returncode,0,run.stdout+run.stderr)
         self.assertEqual(json.loads(run.stdout)['answer'],42)
 
+    def test_extracted_sdk_compiler_checks_original_sources_without_writing_them(self):
+        result = package_sdk.build_distributions(SOURCE, BUILD, self.root / 'dist')
+        with zipfile.ZipFile(self.root / 'dist' / result['sdk']['name']) as archive:
+            archive.extractall(self.root / 'extracted')
+        sdk = next((self.root / 'extracted').iterdir())
+        binary = sdk / 'runtime/nf_compiler.exe'
+        example = sdk / 'examples/compiler/original-project.json'
+        original = example.read_bytes()
+        run = subprocess.run([str(binary), 'compile', str(example)], capture_output=True, timeout=30)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        plan = json.loads(run.stdout)
+        self.assertFalse(plan['engine_adapter_ready'])
+        self.assertFalse(plan['game_tested'])
+        self.assertEqual([module['name'] for module in plan['modules']], ['demo.main', 'demo.math'])
+        checked = subprocess.run([str(binary), 'check', str(example)], capture_output=True, timeout=30)
+        self.assertEqual(checked.returncode, 0, checked.stderr)
+        self.assertEqual(json.loads(checked.stdout)['cache_key'], plan['cache_key'])
+        project = json.loads(original)
+        project['files'][0]['source'] = 'module demo.main; fn broken()->i64{return true;}'
+        failed = subprocess.run([str(binary), 'compile', '-'], input=json.dumps(project).encode(), capture_output=True, timeout=30)
+        self.assertEqual(failed.returncode, 1)
+        self.assertFalse(failed.stdout)
+        self.assertEqual(json.loads(failed.stderr)['code'], 'type')
+        self.assertEqual(example.read_bytes(), original)
+
     def test_source_export_excludes_private_and_build_files(self):
         root = self.root / 'source'
         for name in ['src/owned.cpp', 'LICENSE', 'build/private.cpp', 'data/save.json', 'PROGRESS.md', 'game-file-inventory.csv', 'tools/__pycache__/secret.pyc', '.github/private-key']:

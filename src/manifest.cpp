@@ -76,11 +76,11 @@ bool safe_relative_path(std::string_view path)
     size_t start = 0;
     for (size_t i = 0; i <= path.size(); ++i)
     {
-        if (i < path.size() && path[i] != '/' && path[i] != '\\')
+        if (i < path.size() && path[i] != '/')
         {
             unsigned char c = static_cast<unsigned char>(path[i]);
             if (c < 32 ||
-                std::string_view(":<>\"|?*").find(static_cast<char>(c)) != std::string_view::npos)
+                std::string_view("\\:<>\"|?*").find(static_cast<char>(c)) != std::string_view::npos)
                 return false;
             continue;
         }
@@ -88,12 +88,17 @@ bool safe_relative_path(std::string_view path)
         if (part.empty() || part == "." || part == ".." || part.back() == '.' || part.back() == ' ')
             return false;
         auto base = std::string(part.substr(0, part.find('.')));
+        while (!base.empty() && base.back() == ' ')
+            base.pop_back();
         for (char &c : base)
             if (c >= 'a' && c <= 'z')
                 c = static_cast<char>(c - 'a' + 'A');
+        bool device_port = base.starts_with("COM") || base.starts_with("LPT");
         if (base == "CON" || base == "PRN" || base == "AUX" || base == "NUL" ||
-            (base.size() == 4 && (base.starts_with("COM") || base.starts_with("LPT")) &&
-             base[3] >= '1' && base[3] <= '9'))
+            base == "CONIN$" || base == "CONOUT$" ||
+            (device_port && base.size() == 4 && base[3] >= '1' && base[3] <= '9') ||
+            (device_port && base.size() == 5 && base[3] == '\xc2' &&
+             (base[4] == '\xb9' || base[4] == '\xb2' || base[4] == '\xb3')))
             return false;
         start = i + 1;
     }

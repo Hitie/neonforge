@@ -49,6 +49,13 @@ try {
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\src\resource_cli.cpp') @resourceObjects '/Fe:nf_resources.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common '/c' ($PSScriptRoot+'\src\compiler_parse.cpp') ($PSScriptRoot+'\src\compiler_check.cpp') ($PSScriptRoot+'\src\compiler_session.cpp')
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  $compilerObjects=@('compiler_parse.obj','compiler_check.obj','compiler_session.obj')+$resourceObjects
+  & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\compiler_tests.cpp') @compilerObjects '/Fe:nf_compiler_tests.exe'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common ($PSScriptRoot+'\src\compiler_cli.cpp') @compilerObjects '/Fe:nf_compiler.exe'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common '/LD' ($PSScriptRoot+'\src\exports.cpp') ($PSScriptRoot+'\src\kernel.cpp') ($PSScriptRoot+'\src\json.cpp') ($PSScriptRoot+'\src\manifest.cpp') '/Fe:NeonForge.Core.dll'
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\kernel_tests.cpp') 'NeonForge.Core.lib' '/Fe:nf_kernel_tests.exe'
@@ -94,6 +101,8 @@ try {
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\data_store_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_resource_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\resource_cli_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
+    & .\nf_compiler_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
+    & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\compiler_cli_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_kernel_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_script_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_typed_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}

@@ -66,6 +66,10 @@ TEST(ids_and_windows_paths)
     for (auto s : {"single", "Com.example", "com..bad", "com.example/evil", "com.example."})
         CHECK(!valid_id(s));
     CHECK(safe_relative_path("native/plugin.dll"));
+    for (auto s : {"CONIN$.dll", "conout$", "con .dll", "COM\xc2\xb9.dll", "sub/lpt\xc2\xb2.txt", "a\\b.dll"})
+        CHECK(!safe_relative_path(s));
+    CHECK(safe_relative_path("console.dll"));
+    CHECK(safe_relative_path("COM10.dll"));
     for (auto s : {"../evil.dll", "C:/evil.dll", "/evil.dll", "a/../b.dll", "a\\..\\b.dll",
                    "native/a.dll:stream", "CON", "a. /b.dll", "a//b.dll"})
         CHECK(!safe_relative_path(s));

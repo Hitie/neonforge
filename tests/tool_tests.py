@@ -75,4 +75,39 @@ class Tools(unittest.TestCase):
    with zipfile.ZipFile(p,'w') as z:z.writestr('manifest.json',json.dumps(manifest));z.writestr('plugin.dll',b'broken-new-version')
    with self.assertRaises(forge.ForgeError):forge.install(p,game)
    self.assertEqual(receipt.read_bytes(),before);self.assertEqual(dll.read_bytes(),b'original-plugin')
+ def test_settings_renames_apply_together(self):
+  p=self.root/'chain.json';p.write_text('{"schema_version":1,"a":1}')
+  self.assertEqual(forge.migrate_settings(p,1,2,{'a':'b','b':'c'},{}),{'schema_version':2,'b':1})
+  p.write_text('{"schema_version":1,"a":1,"b":2}')
+  self.assertEqual(forge.migrate_settings(p,1,2,{'a':'b','b':'a'},{}),{'schema_version':2,'a':2,'b':1})
+  p.write_text('{"schema_version":1,"a":1,"b":2}');before=p.read_bytes()
+  with self.assertRaises(forge.ForgeError):forge.migrate_settings(p,1,2,{'a':'c','b':'c'},{})
+  self.assertEqual(p.read_bytes(),before)
+ def test_package_file_cannot_also_be_a_directory(self):
+  for files in ({'a':b'1','a/b':b'2'},{'Folder':b'1','folder/b':b'2'}):
+   with self.assertRaises(forge.ForgeError):forge.inspect_package(self.package(files))
+ def test_corrupt_package_data_gives_a_tool_error(self):
+  p=self.root/'corrupt.zip'
+  with zipfile.ZipFile(p,'w',zipfile.ZIP_DEFLATED) as z:
+   z.writestr('manifest.json',json.dumps({'id':'com.test.example','name':'Test','version':'0.1.0','api':1,'entry':'plugin.dll'}));z.writestr('plugin.dll',b'x'*5000)
+  data=bytearray(p.read_bytes());start=data.find(b'plugin.dll')+10
+  for i in range(start,start+20):data[i]^=0x5a
+  p.write_bytes(data)
+  with self.assertRaises(forge.ForgeError):forge.inspect_package(p)
+ def test_oversized_version_digits_give_a_tool_error(self):
+  p=self.root/'version.zip'
+  with zipfile.ZipFile(p,'w') as z:
+   z.writestr('manifest.json',json.dumps({'id':'com.test.example','name':'Test','version':'9'*5000+'.0.0','api':1,'entry':'plugin.dll'}));z.writestr('plugin.dll',b'x')
+  with self.assertRaises(forge.ForgeError):forge.inspect_package(p)
+ def test_resolver_rejects_malformed_address_data(self):
+  sections=[{'rva':0,'raw_offset':0,'virtual_size':64,'raw_size':64}]
+  for offset in (5,None,' +1_0:0x5 ','1:2:3'):
+   with self.assertRaises(forge.ForgeError):forge.resolve_candidate(sections,[{'hash':'5','offset':offset}],'5')
+  with self.assertRaises(forge.ForgeError):forge.resolve_candidate(sections,['bad'],'5')
+ def test_windows_device_names_rejected(self):
+  for name in ('CONIN$.dll','conout$','con .dll','COM\u00b9.dll','sub/LPT\u00b2.txt','nul'):
+   with self.assertRaises(forge.ForgeError):forge._safe(name)
+ def test_rollback_handles_a_file_where_a_folder_was_expected(self):
+  (self.root/'file').write_text('x')
+  self.assertEqual(forge._no_links(self.root/'file/child'),(self.root/'file/child').absolute())
 if __name__=='__main__':unittest.main()

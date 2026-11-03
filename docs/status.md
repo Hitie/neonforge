@@ -1,6 +1,6 @@
 # Capability and evidence status
 
-Development SDK 0.1.8. The full project remains unfinished.
+Development SDK 0.1.9. The full project remains unfinished.
 
 | Area | Current state |
 | --- | --- |
@@ -22,7 +22,8 @@ Development SDK 0.1.8. The full project remains unfinished.
 | Actual TweakDB edits | Not implemented |
 | Original offline resource catalog, typed composition, localization and appearance rules | Implemented and tested outside the game; see [resources](resources.md) |
 | Archive/resource/appearance/world/quest extensions | Not implemented |
-| Original compiler and game-script bytecode integration | Not implemented |
+| Original offline compiler front end and typed IR | Implemented and tested outside the game; see [compiler](compiler.md) |
+| Game-script bytecode emission and engine integration | Not implemented |
 | Game UI, input and player/world services | Not implemented |
 
 The roadmap tracks 95 broad capability groups. These groups include extensive game behavior; the working standalone services are not counted as completed game systems. Additional developer tools implement parts of that scope and improve diagnostics, but do not establish feature parity with all six reference frameworks.

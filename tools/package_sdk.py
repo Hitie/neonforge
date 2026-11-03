@@ -7,7 +7,7 @@ import struct
 import zipfile
 from pathlib import Path
 
-VERSION = '0.1.8-dev.2'
+VERSION = '0.1.9-dev.1'
 ROOT_FILES = {'.gitattributes', '.clang-format', '.gitignore', 'CMakeLists.txt', 'build.ps1', 'README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'CONTRIBUTING.md', 'SECURITY.md', '.github/CODEOWNERS', 'benchmarks/results/baseline.json', 'benchmarks/results/candidate.json'}
 DIRECTORIES = {
     'src': {'.cpp', '.hpp', '.h'},
@@ -119,7 +119,7 @@ def _checksums(entries):
 
 def build_distributions(source, build, output):
     source, build, output = Path(source).resolve(), Path(build).resolve(), Path(output).resolve()
-    binaries = {name: _native(build / name) for name in ['neonforge.exe', 'NeonForge.Core.dll', 'nf_example.dll', 'nf_consumer.dll', 'nf_winmm_probe.exe', 'nf_benchmark.exe', 'nf_typed_example.exe', 'nf_script_benchmark.exe', 'nf_data.exe', 'nf_resources.exe']}
+    binaries = {name: _native(build / name) for name in ['neonforge.exe', 'NeonForge.Core.dll', 'nf_example.dll', 'nf_consumer.dll', 'nf_winmm_probe.exe', 'nf_benchmark.exe', 'nf_typed_example.exe', 'nf_script_benchmark.exe', 'nf_data.exe', 'nf_resources.exe', 'nf_compiler.exe']}
     import_library = build / 'NeonForge.Core.lib'
     _regular(import_library)
     library_data = import_library.read_bytes()
@@ -150,6 +150,7 @@ def build_distributions(source, build, output):
         'runtime/nf_script_benchmark.exe': binaries['nf_script_benchmark.exe'],
         'runtime/nf_data.exe': binaries['nf_data.exe'],
         'runtime/nf_resources.exe': binaries['nf_resources.exe'],
+        'runtime/nf_compiler.exe': binaries['nf_compiler.exe'],
         'lib/NeonForge.Core.lib': library_data,
         'examples/mods/org.neonforge.example/plugin.dll': binaries['nf_example.dll'],
         'examples/mods/org.neonforge.consumer/plugin.dll': binaries['nf_consumer.dll'],
@@ -164,7 +165,7 @@ def build_distributions(source, build, output):
     for name, data in original.items():
         if name.startswith('include/'):
             sdk[name] = data
-        elif name.startswith(('examples/native/', 'examples/scripts/', 'examples/data/', 'examples/resources/')):
+        elif name.startswith(('examples/native/', 'examples/scripts/', 'examples/data/', 'examples/resources/', 'examples/compiler/')):
             sdk[name] = data
         elif name.startswith(('docs/', 'schemas/', 'adapters/', 'benchmarks/results/')) or name in {'tools/forge.py', 'tools/benchmark.py', 'tools/game_audit.py', 'tools/data_store.py', 'tools/windows_files.py'}:
             sdk[name] = data
@@ -172,7 +173,7 @@ def build_distributions(source, build, output):
 
 One foundation. Build Night City.
 
-This is a development SDK, not an installed Cyberpunk mod or a replacement for the six reference frameworks. Standalone Lua, typed data and symbolic resource composition are available. Engine hooks, TweakDB integration, archive mounting, the compiler and game UI remain unavailable. Do not copy this package over your game's loaders.
+This is a development SDK, not an installed Cyberpunk mod or a replacement for the six reference frameworks. Standalone Lua, typed data, symbolic resource composition and an original offline compiler are available. Engine hooks, TweakDB integration, archive mounting, game bytecode and game UI remain unavailable. Do not copy this package over your game's loaders.
 
 Extract the complete directory and double-click Run-Demo.cmd. The original C and C++ plugins exchange a service, receive an event, execute a deferred task and persist their results under data/. No game installation is required. Windows x64 and the Microsoft Visual C++ x64 runtime are required; Python 3.10+ is needed for the developer tools, including data_store.py. Native runtime/data commands do not require Python.
 
@@ -183,6 +184,8 @@ Run-Lua-Demo.cmd loads the original Lua provider/consumer packages, resolves typ
 Run-Data-Demo.cmd previews an original typed database project, then prints its atomic offline result. See docs/data-model.md. This tool does not read or modify the game's database.
 
 Use runtime\\nf_resources.exe plan examples\\resources\\original-packages.json to compose the original resource example. See docs/resources.md for dependency checks, localization, appearance rules and cache identity. This command builds an offline catalog; it does not mount game archives.
+
+Use runtime\\nf_compiler.exe check examples\\compiler\\original-project.json to check the original compiler example. See docs/compiler.md. It emits typed IR, not game bytecode.
 
 Commands:
 

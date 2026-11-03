@@ -4,13 +4,14 @@ from contextlib import contextmanager
 import hashlib
 import json
 import os
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 import re
 import shutil
 import stat
 import struct
 import sys
 import tempfile
+import zlib
 import zipfile
 
 class ForgeError(RuntimeError):
@@ -39,15 +40,15 @@ def _safe(name):
     if not isinstance(name,str) or not name or len(name)>240 or '\\' in name:raise ForgeError('invalid relative package path')
     for part in name.split('/'):
         if not part or part in ('.','..') or part[-1] in '. ' or any(ord(c)<32 or c in ':<>"|?*' for c in part):raise ForgeError('unsafe package path: '+name)
-        base=part.split('.')[0].upper()
-        if base in ('CON','PRN','AUX','NUL') or re.fullmatch(r'(?:COM|LPT)[1-9\u00b9\u00b2\u00b3]',base):raise ForgeError('reserved Windows filename: '+name)
+        base=part.split('.')[0].rstrip(' ').upper()
+        if base in ('CON','PRN','AUX','NUL','CONIN$','CONOUT$') or re.fullmatch(r'(?:COM|LPT)[1-9\u00b9\u00b2\u00b3]',base):raise ForgeError('reserved Windows filename: '+name)
     return name
 
 def _no_links(path):
     p=Path(path).absolute()
     for current in reversed([p,*p.parents]):
         try:info=current.lstat()
-        except FileNotFoundError:continue
+        except (FileNotFoundError,NotADirectoryError):continue
         if stat.S_ISLNK(info.st_mode) or getattr(info,'st_file_attributes',0)&0x400:raise ForgeError('reparse/symlink path refused: '+str(current))
     return p
 
@@ -63,7 +64,7 @@ def _manifest(value):
     if set(value)-{'id','name','version','api','entry','requires','before','after','capabilities'}:raise ForgeError('unknown manifest fields')
     if not isinstance(value.get('id'),str) or not ID.fullmatch(value['id']) or len(value['id'])>128:raise ForgeError('invalid mod ID')
     def version(text):
-        if not isinstance(text,str) or not VERSION.fullmatch(text):raise ForgeError('invalid semantic version')
+        if not isinstance(text,str) or len(text)>64 or not VERSION.fullmatch(text):raise ForgeError('invalid semantic version')
         parts=tuple(int(n) for n in text.split('.'))
         if any(n>0xffffffff for n in parts):raise ForgeError('version component exceeds uint32')
         return parts
@@ -118,11 +119,15 @@ def inspect_package(package):
                 with archive.open(info) as source:
                     for chunk in iter(lambda:source.read(1024*1024),b''):h.update(chunk)
                 files[key]=h.hexdigest()
+            paths={key.casefold() for key in files}
+            for key in files:
+                parts=key.casefold().split('/')
+                if any('/'.join(parts[:i]) in paths for i in range(1,len(parts))):raise ForgeError('package path is both a file and a folder: '+key)
             if 'manifest.json' not in files or archive.getinfo('manifest.json').file_size>1048576:raise ForgeError('missing/oversized manifest.json')
             manifest=_manifest(_json(archive.read('manifest.json')))
             if manifest['entry'] not in files:raise ForgeError('declared entry is absent')
             return {'manifest':manifest,'files':files,'uncompressed_bytes':total,'sha256':_hash(package)}
-    except (OSError,zipfile.BadZipFile,RuntimeError) as e:
+    except (OSError,zipfile.BadZipFile,RuntimeError,zlib.error,EOFError) as e:
         if isinstance(e,ForgeError):raise
         raise ForgeError('cannot inspect package: '+str(e)) from e
 
@@ -250,12 +255,14 @@ def migrate_settings(file,from_version,to_version,renames,defaults):
     old=_json(file.read_bytes())
     if not isinstance(old,dict) or type(from_version) is not int or type(to_version) is not int or old.get('schema_version')!=from_version or to_version<=from_version:raise ForgeError('settings schema version mismatch')
     if not isinstance(renames,dict) or not isinstance(defaults,dict) or 'schema_version' in renames or 'schema_version' in renames.values() or 'schema_version' in defaults:raise ForgeError('invalid migration map')
-    result=dict(old)
     for source,dest in renames.items():
         if not isinstance(source,str) or not isinstance(dest,str) or not source or not dest:raise ForgeError('invalid migration key')
-        if source in result:
-            if dest in result and source!=dest:raise ForgeError('migration destination already exists: '+dest)
-            result[dest]=result.pop(source)
+    # All renames read the original settings, so their order cannot change the result.
+    moved={source:dest for source,dest in renames.items() if source in old}
+    result={key:value for key,value in old.items() if key not in moved}
+    for source,dest in moved.items():
+        if dest in result:raise ForgeError('migration destination already exists: '+dest)
+        result[dest]=old[source]
     for key,value in defaults.items():result.setdefault(key,value)
     result['schema_version']=to_version;_atomic(file,_encode(result));return result
 
@@ -278,10 +285,12 @@ __declspec(dllexport) nf_status NF_CALL nf_plugin_start(const nf_api*a,nf_runtim
     return {'id':mod_id,'directory':str(destination),'authoring_route':'native C ABI; engine services unavailable'}
 
 def resolve_candidate(sections,entries,primary_hash,secondary_hash=None):
+    if not isinstance(entries,list) or not all(isinstance(e,dict) for e in entries):raise ForgeError('invalid address entries')
     matches=[e for e in entries if e.get('hash')==str(primary_hash) and (secondary_hash is None or e.get('secondary hash')==secondary_hash)]
     if len(matches)!=1:raise ForgeError(f'address identity is missing or ambiguous ({len(matches)} matches); use a full secondary hash')
     entry=matches[0]
     try:
+        if not isinstance(entry.get('offset'),str) or not re.fullmatch(r'[0-9A-Fa-f]+:[0-9A-Fa-f]+',entry['offset']):raise ValueError('malformed offset')
         section_text,offset_text=entry['offset'].split(':');index=int(section_text,16)-1;offset=int(offset_text,16)
         if index<0 or index>=len(sections):raise ValueError('section outside image')
         section=sections[index]
