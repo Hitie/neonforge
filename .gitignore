@@ -9,4 +9,8 @@ __pycache__/
 *.exp
 *.pdb
 .vs/
-PROGRESS.md
+public-evidence/
+dist/
+/test-results.xml
+/benchmark-results.json
+/script-benchmark-results.json

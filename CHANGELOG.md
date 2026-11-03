@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.8 development package revision 2
+
+- Design notes now describe component contracts and validation cases without execution bookkeeping.
+- Published benchmark snapshots omit machine environment details and recording times.
+- Test artifacts retain result summaries while omitting host details, commands and raw diagnostic output.
+- Added the requested SkillTotal badge. Runtime interfaces and game-integration status are unchanged.
+
 ## 0.1.8 development SDK
 
 - Original native resource catalog with stable package/version dependencies, schema-checked property composition and explicit prior-owner conflicts.

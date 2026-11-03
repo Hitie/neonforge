@@ -34,10 +34,14 @@ Resource tests exercise deterministic dependency/version resolution, schema-chec
 
 These tests establish standalone behavior only. They do not establish engine reflection, resource loading, script compiler correctness, live reload of native modules, game performance or compatibility with other mod loaders.
 
-## Review changes
+## Regression coverage
 
 Runtime and package regression tests cover API truncation, JSON numeric/size preservation, allocation-address runtime identity reuse, query/start ordering and installer schema validation. These cases were observed failing before the corresponding fixes and passing afterward.
 
-## Dependency policy
+## Published evidence
+
+`tools/publication.py` prepares bounded evidence for upload: benchmark measurements without machine environment or recording timestamps, and a JUnit summary without hostnames, commands, traces or raw test output. The CI job uses `--allow-partial` so a failed earlier step can still publish available test outcomes. Invalid evidence returns a failure; validated files can still be uploaded, including a failing JUnit summary. Detailed logs remain available in the local build directory. Published benchmark summaries are display-only; fresh comparisons require the complete local environment record.
+
+## Dependency requirements
 
 The original implementation uses the Windows API, C/C++ standard library and Python standard library. The host also embeds pinned Lua 5.5.1, built unmodified as C++ for exception unwinding; `tools/verify_dependencies.py` checks every vendored source/header hash. See [notices](../THIRD_PARTY_NOTICES.md). Windows/MSVC system components remain external requirements. No upstream mod framework code or headers are bundled. Later parser/decoder dependencies must also have pinned provenance and retained attribution before entering the distribution.

@@ -1,16 +1,16 @@
 # Competitive qualification target
 
-**User requirement:** NEONFORGE should be superior to the six reference frameworks, rather than merely faster than its own earlier builds.
+NEONFORGE targets broad capability coverage and measurable improvements over equivalent framework workloads.
 
-**Goal:** Complete the original platform's capability coverage and demonstrate advantages against pinned, compatible public framework releases with equivalent observable behavior.
+Complete the original platform's capability coverage and demonstrate advantages against pinned, compatible public framework releases with equivalent observable behavior.
 
-**Architecture:** Retain the independent runtime and new API. Compare each service with the incumbent that provides that service, and compare complete representative mod workloads with the combined dependency stack. Do not compare a no-op standalone dispatcher with an in-game engine operation.
+Retain the independent runtime and new API. Compare each service with the incumbent that provides that service, and compare complete representative mod workloads with the combined dependency stack. Do not compare a no-op standalone dispatcher with an in-game engine operation.
 
-**Scope:** The six supplied frameworks and the existing 95-group capability roadmap. A broader claim about every existing or future framework is not established by these comparisons. The current user instruction is development outside the game; live qualification requires a later isolated test setup and does not authorize changing existing installations.
+The six supplied frameworks and the existing 95-group capability roadmap. A broader claim about every existing or future framework is not established by these comparisons. Development and qualification currently run outside the game. Live qualification requires an isolated test setup.
 
-## Current gap assessment
+## Reference snapshot
 
-Documentation retrieved on 2 November 2026. Some pages were served from a 1 November provider cache; wiki labels and repository default branches are not treated as latest supported release versions. This is a documented-interface baseline, not an exhaustive discovery of undocumented behavior or a benchmark result.
+Historical reference snapshot from 2 November 2026; see [current status](../status.md) for subsequent standalone work. Some pages were served from a 1 November provider cache; wiki labels and repository default branches are not treated as latest supported release versions. This is a documented-interface baseline, not an exhaustive discovery of undocumented behavior or a benchmark result.
 
 | Reference and primary source | Documented areas to cover | Current NEONFORGE position |
 | --- | --- | --- |

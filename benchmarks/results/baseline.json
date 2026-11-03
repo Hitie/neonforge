@@ -204,12 +204,5 @@
     "runtime_file": "NeonForge.Core.dll",
     "runtime_sha256": "0d363362e0564dd99fa8f2c9c7ba4a6b5deb9bcaf3df6570dd3cf344759ab603"
   },
-  "environment": {
-    "system": "Windows",
-    "release": "11",
-    "machine": "AMD64",
-    "processor": "Intel64 Family 6 Model 85 Stepping 7, GenuineIntel"
-  },
-  "recorded_at_utc": "2026-11-02T04:28:41.008818+00:00",
   "scope": "standalone C ABI microbenchmarks; no game or competitor comparison"
 }

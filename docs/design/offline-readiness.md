@@ -1,12 +1,12 @@
-# Offline completion and fresh-game baseline
+# Offline readiness and game baseline
 
-The user requires all feasible work outside the game to be completed before live integration. On 3 November 2026 the user supplied a fresh Steam installation and authorized use of its files. Read-only inventory, identity checks and format research can proceed now; game modification and launch are not prerequisites for this phase. The user also explicitly requires GitHub updates.
+Standalone components and tooling must meet their offline acceptance cases before live integration. Read-only installation inventory supplies build and format evidence; it does not establish engine compatibility.
 
 ## Fresh baseline results
 
-The supplied installation reports product 2.5 and Steam build 26161058. Executable SHA-256 `d36e74c47592e9c656ae250078cb40b2be63c782af5bfbeff2280d43e653fab4` and address-metadata SHA-256 `eab304f38074145ab5ef53e2aa741576ba00674138761fafff23252005948fd4` match the existing identity adapter. The complete local scan hashed 182 regular files totalling 81,431,334,107 bytes, with no read/change errors or known mod markers. No game file was changed or executed by the audit. Per-file evidence remains local; no game data is published.
+The baseline Steam installation reports product 2.5 and Steam build 26161058. Executable SHA-256 `d36e74c47592e9c656ae250078cb40b2be63c782af5bfbeff2280d43e653fab4` and address-metadata SHA-256 `eab304f38074145ab5ef53e2aa741576ba00674138761fafff23252005948fd4` match the existing identity adapter. The complete local scan hashed 182 regular files totalling 81,431,334,107 bytes, with no read/change errors or known mod markers. No game file was changed or executed by the audit. Per-file evidence remains local; no game data is published.
 
-This is a fresh user-supplied comparison baseline, not independent Steam depot authentication or engine qualification. The metadata contains 1,118,540 address records with 6,735 colliding primary hashes; a hash lookup alone cannot establish a safe engine function signature. Internal calls remain disabled/unqualified. The next core implementation remains the value/database model.
+This is a fresh user-supplied comparison baseline, not independent Steam depot authentication or engine qualification. The metadata contains 1,118,540 address records with 6,735 colliding primary hashes; a hash lookup alone cannot establish a safe engine function signature. Internal calls remain disabled/unqualified. The value/database model and resource composition now have standalone implementations; engine adapters remain pending.
 
 ## Completion order
 
@@ -24,12 +24,3 @@ This is a fresh user-supplied comparison baseline, not independent Steam depot a
 Each of the 95 capability groups must identify its offline implementation, acceptance evidence and later engine-dependent checks. Every required offline acceptance case must pass; sample mods must work from extracted SDK packages; installation recovery must preserve unrelated files/settings; no unresolved release-blocking review/security finding may remain. An integration scenario and build identity must exist for every engine-dependent capability.
 
 Completing this gate does not prove game compatibility, game FPS gains or superiority over other frameworks. Engine readiness, actual database/resource changes, rendering, saves, streaming and bytecode acceptance require later live qualification. Offline findings can inform adapters without modifying the supplied installation.
-
-## Immediate implementation: repeatable game audit
-
-Files: `tools/game_audit.py`, `tests/game_audit_test.py`, build/test integration and documentation.
-
-- Test complete nested inventories and exact hashes, known-loader detection, linked-path refusal, missing/unreadable roots, in-tree output refusal and concurrent-change reporting before implementation.
-- Implement `audit(root, progress=None)` and `write_report(root, output)` using only read-only source opens. Output metadata/hashes and bounded header signatures, never file contents or extracted game assets.
-- Verify on synthetic fixtures, then inventory/hash every reachable regular file in the supplied install. Keep errors visible and distinguish complete hashing from pristine-install or runtime qualification.
-- Review and publish source/tests/docs through protected GitHub checks. Publish only a build-level summary; keep the user's absolute path and per-file inventory out of repository exports.

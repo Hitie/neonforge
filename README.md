@@ -5,6 +5,7 @@
 [![Windows SDK checks](https://github.com/Hitie/neonforge/actions/workflows/windows.yml/badge.svg)](https://github.com/Hitie/neonforge/actions/workflows/windows.yml)
 [![CodeQL](https://github.com/Hitie/neonforge/actions/workflows/codeql.yml/badge.svg)](https://github.com/Hitie/neonforge/actions/workflows/codeql.yml)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-39d6e8)](LICENSE)
+[![SkillTotal](https://www.skilltotal.ai/badge?source=https%3A%2F%2Fgithub.com%2FHitie%2Fneonforge)](https://www.skilltotal.ai/scan/c829633b-a61b-4887-bf20-a983d59c7f6f)
 
 [Feature status](docs/status.md) · [API](docs/api.md) · [Roadmap](docs/roadmap.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 

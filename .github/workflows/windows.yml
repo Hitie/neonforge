@@ -44,6 +44,9 @@ jobs:
         run: python tools/benchmark.py --executable build/Release/nf_benchmark.exe --runtime build/Release/NeonForge.Core.dll --iterations 256 --samples 3 --output benchmark-results.json
       - name: Record Lua benchmark smoke report
         run: .\build\Release\nf_script_benchmark.exe 16 3 > script-benchmark-results.json
+      - name: Prepare publication evidence
+        if: always()
+        run: python tools/publication.py --input-dir . --output-dir public-evidence --allow-partial
       - name: Upload SDK, source and SHA-256 hashes
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -58,9 +61,6 @@ jobs:
         with:
           name: NEONFORGE-Test-Results-${{ github.run_number }}
           path: |
-            test-results.xml
-            benchmark-results.json
-            script-benchmark-results.json
-            build/Testing/Temporary/LastTest.log
+            public-evidence/*
           if-no-files-found: warn
           retention-days: 14
