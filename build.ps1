@@ -58,6 +58,12 @@ try {
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common '/LD' ($PSScriptRoot+'\src\exports.cpp') ($PSScriptRoot+'\src\kernel.cpp') ($PSScriptRoot+'\src\worker_pool.cpp') ($PSScriptRoot+'\src\json.cpp') ($PSScriptRoot+'\src\manifest.cpp') '/Fe:NeonForge.Core.dll'
   if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common '/LD' ($PSScriptRoot+'\src\bootstrap.cpp') 'resource_hash.obj' 'json.obj' 'NeonForge.Core.lib' 'bcrypt.lib' '/Fe:NeonForge.Bootstrap.dll'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\bootstrap_tests.cpp') '/Fe:nf_bootstrap_tests.exe'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common ($PSScriptRoot+'\examples\native\bootstrap_harness.cpp') '/Fe:nf_bootstrap_harness.exe'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @ccommon '/std:c11' '/LD' ($PSScriptRoot+'\tests\jobs_plugin.c') '/Fe:nf_jobs_plugin.dll'
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @ccommon '/std:c11' '/LD' ($PSScriptRoot+'\tests\jobs_orphan_plugin.c') 'NeonForge.Core.lib' '/Fe:nf_jobs_orphan_plugin.dll'
@@ -114,6 +120,9 @@ try {
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\compiler_cache_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\compiler_workspace_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_kernel_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
+    & .\nf_bootstrap_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
+    & .\nf_bootstrap_harness.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
+    & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\bootstrap_cli_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_jobs_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_jobs_example.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\jobs_host_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}

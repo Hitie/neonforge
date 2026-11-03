@@ -1,5 +1,8 @@
 #include <neonforge/api.h>
+#include <neonforge/bootstrap.h>
 #include <neonforge/jobs.h>
+_Static_assert(sizeof(nf_bootstrap_api) == 64, "bootstrap table ABI width");
+_Static_assert(sizeof(nf_bootstrap_info) == 48, "bootstrap info ABI width");
 #include <neonforge/typed.h>
 _Static_assert(sizeof(nf_job_output) == 32, "job output ABI width");
 _Static_assert(sizeof(nf_job_stats) == 24, "job stats ABI width");

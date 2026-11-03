@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.11 development SDK
+
+- Original offline bootstrap API and surrogate application with executable identity and host-readiness gates.
+- Creating-thread frame routing, callback-slot ownership, rollback and retryable cleanup states.
+- Native lifecycle, worker-shutdown and extracted SDK surrogate checks; game bootstrap qualification remains pending.
+
 ## 0.1.10 development SDK
 
 - Negotiated native jobs API with copied input, bounded results, worker execution and creating-thread completion.

@@ -7,7 +7,7 @@ import struct
 import zipfile
 from pathlib import Path
 
-VERSION = '0.1.10-dev.1'
+VERSION = '0.1.11-dev.1'
 ROOT_FILES = {'.gitattributes', '.clang-format', '.gitignore', 'CMakeLists.txt', 'build.ps1', 'README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'CONTRIBUTING.md', 'SECURITY.md', '.github/CODEOWNERS', 'benchmarks/results/baseline.json', 'benchmarks/results/candidate.json'}
 DIRECTORIES = {
     'src': {'.cpp', '.hpp', '.h'},
@@ -119,12 +119,17 @@ def _checksums(entries):
 
 def build_distributions(source, build, output):
     source, build, output = Path(source).resolve(), Path(build).resolve(), Path(output).resolve()
-    binaries = {name: _native(build / name) for name in ['neonforge.exe', 'NeonForge.Core.dll', 'nf_example.dll', 'nf_consumer.dll', 'nf_winmm_probe.exe', 'nf_benchmark.exe', 'nf_typed_example.exe', 'nf_jobs_example.exe', 'nf_script_benchmark.exe', 'nf_data.exe', 'nf_resources.exe', 'nf_compiler.exe']}
+    binaries = {name: _native(build / name) for name in ['neonforge.exe', 'NeonForge.Core.dll', 'NeonForge.Bootstrap.dll', 'nf_bootstrap_harness.exe', 'nf_example.dll', 'nf_consumer.dll', 'nf_winmm_probe.exe', 'nf_benchmark.exe', 'nf_typed_example.exe', 'nf_jobs_example.exe', 'nf_script_benchmark.exe', 'nf_data.exe', 'nf_resources.exe', 'nf_compiler.exe']}
     import_library = build / 'NeonForge.Core.lib'
     _regular(import_library)
     library_data = import_library.read_bytes()
     if not library_data.startswith(b'!<arch>\n'):
         raise PackageError('Invalid native import library: ' + str(import_library))
+    bootstrap_library = build / 'NeonForge.Bootstrap.lib'
+    _regular(bootstrap_library)
+    bootstrap_library_data = bootstrap_library.read_bytes()
+    if not bootstrap_library_data.startswith(b'!<arch>\n'):
+        raise PackageError('Invalid bootstrap import library')
     original = {}
     for path in source_files(source):
         _export_path(source, path)
@@ -146,6 +151,8 @@ def build_distributions(source, build, output):
     sdk = {
         'runtime/neonforge.exe': binaries['neonforge.exe'],
         'runtime/NeonForge.Core.dll': binaries['NeonForge.Core.dll'],
+        'runtime/NeonForge.Bootstrap.dll': binaries['NeonForge.Bootstrap.dll'],
+        'runtime/nf_bootstrap_harness.exe': binaries['nf_bootstrap_harness.exe'],
         'runtime/nf_typed_example.exe': binaries['nf_typed_example.exe'],
         'runtime/nf_jobs_example.exe': binaries['nf_jobs_example.exe'],
         'runtime/nf_script_benchmark.exe': binaries['nf_script_benchmark.exe'],
@@ -153,6 +160,7 @@ def build_distributions(source, build, output):
         'runtime/nf_resources.exe': binaries['nf_resources.exe'],
         'runtime/nf_compiler.exe': binaries['nf_compiler.exe'],
         'lib/NeonForge.Core.lib': library_data,
+        'lib/NeonForge.Bootstrap.lib': bootstrap_library_data,
         'examples/mods/org.neonforge.example/plugin.dll': binaries['nf_example.dll'],
         'examples/mods/org.neonforge.consumer/plugin.dll': binaries['nf_consumer.dll'],
         'examples/mods/org.neonforge.example/manifest.json': original['examples/manifests/provider.json'],
@@ -181,6 +189,8 @@ Extract the complete directory and double-click Run-Demo.cmd. The original C and
 Run-Typed-Demo.cmd demonstrates signature lookup and typed native invocation from C, preserving its result under data/typed-demo/. See docs/typed-calls.md for ownership, limits and build instructions using lib/NeonForge.Core.lib.
 
 Run runtime/nf_jobs_example.exe for copied worker input and creating-thread completion through the negotiated jobs API. See docs/worker-jobs.md. Background work remains independent of game threads and engine services.
+
+Run runtime/nf_bootstrap_harness.exe for the original offline surrogate and callback-slot adapter. It verifies startup, frame routing, restoration and runtime release. See docs/bootstrap-harness.md. This is not a Cyberpunk loader or a machine-code hook implementation.
 
 Run-Lua-Demo.cmd loads the original Lua provider/consumer packages, resolves typed calls and saves their result under data/lua-demo/. See docs/scripting.md. The host embeds pinned Lua 5.5.1; its MIT license and attribution are included.
 

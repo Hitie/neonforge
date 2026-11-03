@@ -1,6 +1,6 @@
 # Capability and evidence status
 
-Development SDK 0.1.10. The full project remains unfinished.
+Development SDK 0.1.11. The full project remains unfinished.
 
 | Area | Current state |
 | --- | --- |
@@ -15,6 +15,7 @@ Development SDK 0.1.10. The full project remains unfinished.
 | Settings migration and project generation | Implemented developer tools, tested outside the game |
 | Exact-build/PE/address diagnostics | Read-only identity/metadata tooling; no validated engine call map |
 | Windows WINMM export probe | System-library experiment; no game bootstrap qualification |
+| Original offline bootstrap and callback-slot surrogate | Implemented and tested outside the game; see [bootstrap harness](bootstrap-harness.md) |
 | Original game-loadable bootstrap | Not implemented/qualified |
 | Engine lifecycle, native registration and reflection | Not implemented |
 | Standalone Lua values/calls/events/tasks/settings/local modules/reload | Implemented and tested outside the game; see [scripting](scripting.md) |

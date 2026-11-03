@@ -145,6 +145,35 @@ class DistributionTests(unittest.TestCase):
         selected = [p.relative_to(root).as_posix() for p in package_sdk.source_files(root)]
         self.assertEqual(selected, ['LICENSE', 'src/owned.cpp'])
 
+    def test_extracted_bootstrap_surrogate_and_recompiled_client(self):
+        result = package_sdk.build_distributions(SOURCE, BUILD, self.root / 'dist')
+        with zipfile.ZipFile(self.root / 'dist' / result['sdk']['name']) as archive:
+            archive.extractall(self.root / 'extracted')
+        sdk = next((self.root / 'extracted').iterdir())
+        self.assertTrue((sdk / 'lib/NeonForge.Bootstrap.lib').read_bytes().startswith(b'!<arch>\n'))
+        def exercise(binary, cwd):
+            identity = subprocess.run([str(binary), '--identity'], cwd=cwd, capture_output=True, timeout=20)
+            self.assertEqual(identity.returncode, 0, identity.stderr)
+            expected = hashlib.sha256(binary.read_bytes()).hexdigest()
+            self.assertEqual(json.loads(identity.stdout)['image_sha256'], expected)
+            run = subprocess.run([str(binary), '--expected-sha256', expected], cwd=cwd, capture_output=True, timeout=20)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            report = json.loads(run.stdout)
+            self.assertEqual(report['events'], '3')
+            self.assertTrue(report['hook_restored'] and report['runtime_released'])
+            self.assertFalse(report['game_tested'])
+        exercise(sdk / 'runtime/nf_bootstrap_harness.exe', sdk)
+        project = self.root / 'bootstrap-client'
+        project.mkdir()
+        (project / 'CMakeLists.txt').write_text('cmake_minimum_required(VERSION 3.25)\nproject(BootstrapClient LANGUAGES CXX)\nset(CMAKE_CXX_STANDARD 20)\nadd_executable(surrogate "' + (sdk / 'examples/native/bootstrap_harness.cpp').as_posix() + '")\ntarget_include_directories(surrogate PRIVATE "' + (sdk / 'include').as_posix() + '")\n')
+        for command in (['cmake', '-S', str(project), '-B', str(project / 'build'), '-A', 'x64'], ['cmake', '--build', str(project / 'build'), '--config', 'Release']):
+            built = subprocess.run(command, capture_output=True, text=True, timeout=120)
+            self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+        binary = project / 'build/Release/surrogate.exe'
+        for library in ('NeonForge.Core.dll', 'NeonForge.Bootstrap.dll'):
+            shutil.copy2(sdk / 'runtime' / library, binary.parent / library)
+        exercise(binary, project)
+
     def test_extracted_sdk_worker_jobs_and_recompiled_c_client(self):
         result = package_sdk.build_distributions(SOURCE, BUILD, self.root / 'dist')
         with zipfile.ZipFile(self.root / 'dist' / result['sdk']['name']) as archive:
