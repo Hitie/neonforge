@@ -5,6 +5,7 @@
 #include <iostream>
 #include <memory>
 #include <neonforge/api.h>
+#include <neonforge/jobs.h>
 #include <windows.h>
 
 namespace
@@ -127,6 +128,7 @@ struct Mod
     std::unique_ptr<Library> library;
     nf_plugin_lifecycle lifecycle{sizeof(nf_plugin_lifecycle), 0, nullptr, nullptr};
     bool attempted = false;
+    bool closed = false;
     nf_plugin_start_fn start = nullptr;
 };
 nf::Json order_json(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order)
@@ -155,6 +157,9 @@ int run(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order,
     check(reinterpret_cast<GetTyped>(core.symbol("nf_get_typed_api"))(1, sizeof(nf_typed_api),
                                                                       &typed),
           "typed ABI negotiation");
+    using GetJobs=nf_status(NF_CALL *)(uint32_t,uint32_t,const nf_jobs_api **);
+    const nf_jobs_api *jobs=nullptr;
+    check(reinterpret_cast<GetJobs>(core.symbol("nf_get_jobs_api"))(1,sizeof(nf_jobs_api),&jobs),"worker ABI negotiation");
     auto root = utf8(std::filesystem::absolute(data));
     nf_runtime_options options{sizeof(options), 0, span(root)};
     nf_runtime *r = nullptr;
@@ -221,6 +226,7 @@ int run(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order,
         {
             uint32_t ran = 0;
             check(a->task_pump(r, 4096, &ran), "task dispatch", a, r);
+            check(jobs->pump(r,4096,&ran),"worker completion dispatch",a,r);
             if (!scripts->healthy())
                 throw std::runtime_error("script callback failed; see attributed runtime log");
         }
@@ -235,9 +241,12 @@ int run(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order,
     }
     if (!scripts->healthy())
         failure = scripts->error();
+    bool clean = true;
     for (auto &m : loaded)
     {
         auto status = m.context ? a->context_close(r, m.context) : NF_OK;
+        m.closed=status==NF_OK;
+        if(!m.closed)clean=false;
         if (status != NF_OK && failure.empty())
             failure = "context close failed";
     }
@@ -245,6 +254,7 @@ int run(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order,
         a->context_close(r, host);
     for (auto i = loaded.rbegin(); i != loaded.rend(); ++i)
     {
+        if(!i->closed)continue;
         if (path(i->manifest->entry).extension() == L".lua")
         {
             if (i->context)
@@ -266,7 +276,6 @@ int run(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order,
         }
     }
     scripts.reset();
-    bool clean = true;
     for (auto &m : loaded)
         if (m.context && a->context_release(r, m.context) != NF_OK)
             clean = false;
@@ -275,9 +284,10 @@ int run(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order,
     nf_stats stats{};
     stats.struct_size = sizeof(stats);
     check(a->stats(r, &stats), "final statistics", a, r);
+    if(stats.contexts||stats.queued_tasks||stats.subscriptions||stats.services||stats.leases)clean=false;
     nf::Json::Object report;
     report.emplace("product", nf::Json(std::string("NEONFORGE Core")));
-    report.emplace("version", nf::Json(std::string("0.1.9-dev.3")));
+    report.emplace("version", nf::Json(std::string("0.1.10-dev.1")));
     report.emplace("mode", nf::Json(std::string("standalone; engine services unavailable")));
     report.emplace("started", nf::Json(static_cast<double>(started)));
     report.emplace("load_order", order_json(mods, order));
@@ -320,7 +330,7 @@ int wmain(int argc, wchar_t **wide)
             args.push_back(utf8(std::filesystem::path(wide[i])));
         if (argc == 2 && args[1] == "--version")
         {
-            std::cout << "NEONFORGE Core 0.1.9-dev.3 (standalone SDK candidate)\n";
+            std::cout << "NEONFORGE Core 0.1.10-dev.1 (standalone SDK candidate)\n";
             return 0;
         }
         if (argc == 2 && args[1] == "capabilities")

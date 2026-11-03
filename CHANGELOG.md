@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.10 development SDK
+
+- Negotiated native jobs API with copied input, bounded results, worker execution and creating-thread completion.
+- Context-owned cancellation, shutdown waits, completion exception handling and job accounting.
+- Host cleanup retains libraries when ownership is incomplete; DLL detach does not join unfinished workers.
+- Original C worker example and standalone lifetime/unload checks.
+
 ## 0.1.9 development package revision 3
 
 - File-based compiler workspaces with original `.nfs` examples and deterministic cache reuse.

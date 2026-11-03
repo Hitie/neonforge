@@ -1,5 +1,9 @@
 #include <neonforge/api.h>
+#include <neonforge/jobs.h>
 #include <neonforge/typed.h>
+_Static_assert(sizeof(nf_job_output) == 32, "job output ABI width");
+_Static_assert(sizeof(nf_job_stats) == 24, "job stats ABI width");
+_Static_assert(sizeof(nf_jobs_api) == 48, "job table ABI width");
 _Static_assert(sizeof(nf_context) == 8, "context ABI width");
 _Static_assert(sizeof(nf_value) == 24, "typed value ABI width");
 _Static_assert(sizeof(nf_signature) == 24, "typed signature ABI width");

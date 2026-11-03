@@ -56,7 +56,15 @@ try {
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\src\compiler_cli.cpp') @compilerObjects '/Fe:nf_compiler.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
-  & ($bin+'\cl.exe') @common '/LD' ($PSScriptRoot+'\src\exports.cpp') ($PSScriptRoot+'\src\kernel.cpp') ($PSScriptRoot+'\src\json.cpp') ($PSScriptRoot+'\src\manifest.cpp') '/Fe:NeonForge.Core.dll'
+  & ($bin+'\cl.exe') @common '/LD' ($PSScriptRoot+'\src\exports.cpp') ($PSScriptRoot+'\src\kernel.cpp') ($PSScriptRoot+'\src\worker_pool.cpp') ($PSScriptRoot+'\src\json.cpp') ($PSScriptRoot+'\src\manifest.cpp') '/Fe:NeonForge.Core.dll'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @ccommon '/std:c11' '/LD' ($PSScriptRoot+'\tests\jobs_plugin.c') '/Fe:nf_jobs_plugin.dll'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @ccommon '/std:c11' '/LD' ($PSScriptRoot+'\tests\jobs_orphan_plugin.c') 'NeonForge.Core.lib' '/Fe:nf_jobs_orphan_plugin.dll'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\jobs_tests.cpp') 'NeonForge.Core.lib' '/Fe:nf_jobs_tests.exe'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @ccommon '/std:c11' ($PSScriptRoot+'\examples\native\worker_jobs.c') 'NeonForge.Core.lib' '/Fe:nf_jobs_example.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\kernel_tests.cpp') 'NeonForge.Core.lib' '/Fe:nf_kernel_tests.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
@@ -106,6 +114,9 @@ try {
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\compiler_cache_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\compiler_workspace_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_kernel_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
+    & .\nf_jobs_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
+    & .\nf_jobs_example.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
+    & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\jobs_host_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_script_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_typed_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_typed_example.exe;if($LASTEXITCODE){exit $LASTEXITCODE}

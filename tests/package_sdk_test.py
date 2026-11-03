@@ -145,6 +145,30 @@ class DistributionTests(unittest.TestCase):
         selected = [p.relative_to(root).as_posix() for p in package_sdk.source_files(root)]
         self.assertEqual(selected, ['LICENSE', 'src/owned.cpp'])
 
+    def test_extracted_sdk_worker_jobs_and_recompiled_c_client(self):
+        result = package_sdk.build_distributions(SOURCE, BUILD, self.root / 'dist')
+        with zipfile.ZipFile(self.root / 'dist' / result['sdk']['name']) as archive:
+            archive.extractall(self.root / 'extracted')
+        sdk = next((self.root / 'extracted').iterdir())
+        self.assertTrue((sdk / 'include/neonforge/jobs.h').is_file())
+        def exercise(executable, directory):
+            run = subprocess.run([str(executable)], cwd=directory, capture_output=True, text=True, timeout=15)
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+            value = json.loads(run.stdout)
+            self.assertEqual(value['answer'], 42)
+            self.assertTrue(value['work_off_thread'] and value['completion_on_main_thread'])
+            self.assertFalse(value['game_tested'])
+        exercise(sdk / 'runtime/nf_jobs_example.exe', sdk)
+        project = self.root / 'jobs-client'
+        project.mkdir()
+        (project / 'CMakeLists.txt').write_text('cmake_minimum_required(VERSION 3.25)\nproject(WorkerClient LANGUAGES C)\nset(CMAKE_C_STANDARD 11)\nadd_executable(worker "' + (sdk / 'examples/native/worker_jobs.c').as_posix() + '")\ntarget_include_directories(worker PRIVATE "' + (sdk / 'include').as_posix() + '")\ntarget_link_libraries(worker PRIVATE "' + (sdk / 'lib/NeonForge.Core.lib').as_posix() + '")\n')
+        for command in (['cmake', '-S', str(project), '-B', str(project / 'build'), '-A', 'x64'], ['cmake', '--build', str(project / 'build'), '--config', 'Release']):
+            built = subprocess.run(command, capture_output=True, text=True, timeout=120)
+            self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+        binary = project / 'build/Release/worker.exe'
+        shutil.copy2(sdk / 'runtime/NeonForge.Core.dll', binary.parent / 'NeonForge.Core.dll')
+        exercise(binary, project)
+
     def test_extracted_sdk_data_demo_has_exact_values_and_provenance(self):
         result=package_sdk.build_distributions(SOURCE,BUILD,self.root/'dist')
         with zipfile.ZipFile(self.root/'dist'/result['sdk']['name']) as archive:

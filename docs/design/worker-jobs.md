@@ -1,0 +1,17 @@
+# Native worker jobs
+
+The separately negotiated `nf_jobs_api` version 1 adds original offline background work to the existing native runtime. The original `nf_api` and typed tables retain their layouts. Submission, cancellation, statistics and completion pumping use the runtime's creating thread. Only the borrowed cancellation query is available inside worker code; ordinary runtime calls still return `NF_E_THREAD` there.
+
+A submission copies at most 64 KiB of input and reserves at most 64 KiB of zero-initialized result storage. Two lazy runtime-owned threads execute queued jobs. There are at most 256 retained jobs, 64 per context and 8 MiB of reserved input/result storage per runtime. A job retains its callbacks and userdata until cancellation returns, completion returns or context close returns. Work code must return and cooperate with cancellation; native threads are never forcibly terminated.
+
+Workers receive copied input, a callback-scoped cancellation flag and an owned output buffer. They set the returned byte count without replacing the buffer or capacity. C++ exceptions and invalid output descriptors become failed results; this does not contain access violations or arbitrary native memory corruption. Completion payloads are borrowed only during the completion callback. Non-success work statuses carry no payload.
+
+Completion pumping snapshots ready token identities and calls eligible completions on the creating thread. Ready jobs are ordered by submission token; an unfinished older job does not block a later ready result. Jobs submitted during a pump are deferred to a later pump. Earlier callbacks can cancel later selected jobs. Pumping is not reentrant, and completion exceptions are contained and reflected in callback metrics.
+
+Cancellation requests cooperative stop, suppresses completion, waits for any running work to return and releases the job. Context close cancels every owned job before returning, so plugin stop/unload cannot race its worker code. Context release remains busy while a completion callback executes. Closing from a completion callback is allowed; releasing that same context from inside the callback is refused. A non-cooperative worker can delay cancellation and shutdown indefinitely. Workers must not wait for creating-thread callbacks to make progress.
+
+Statistics distinguish queued, running and ready jobs and account for retained buffers. These describe standalone work, not game-thread scheduling or engine safety. Hosts must explicitly pump completions; the standalone host pumps them alongside deferred tasks and closes contexts before invoking plugin stop.
+
+Normal shutdown requires explicit runtime destruction before unloading the core DLL. If any context or native resource remains, the standalone host reports failure and retains library mappings until process termination. DLL detach never joins worker threads; unfinished runtime states are left to process cleanup. This prevents loader-lock shutdown waits and does not turn an incomplete plugin lifecycle into successful cleanup.
+
+Acceptance covers actual off-thread work, copied input, creating-thread completion, thread guards, ownership, cancellation before/after work, context shutdown, callback exceptions/reentrancy, stale handles, quota recovery and unload of a real worker plugin DLL. An extracted C example exercises the packaged runtime and negotiated extension without game access.
