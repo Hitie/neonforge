@@ -1,3 +1,4 @@
+#include "image_bytes.hpp"
 #include <algorithm>
 #include <limits>
 #include <neonforge/image.hpp>
@@ -24,29 +25,7 @@ uint64_t aligned(uint64_t value, uint32_t alignment)
     return result;
 }
 bool overlap(uint64_t a, uint64_t ae, uint64_t b, uint64_t be) { return a < be && b < ae; }
-struct Reader
-{
-    std::span<const uint8_t> bytes;
-    void require(uint64_t at, uint64_t size) const
-    {
-        if (at > bytes.size() || size > bytes.size() - at)
-            fail("image_truncated");
-    }
-    uint16_t u16(uint64_t at) const
-    {
-        require(at, 2);
-        return uint16_t(bytes[static_cast<size_t>(at)]) |
-               (uint16_t(bytes[static_cast<size_t>(at + 1)]) << 8);
-    }
-    uint32_t u32(uint64_t at) const
-    {
-        require(at, 4);
-        uint32_t result = 0;
-        for (unsigned i = 0; i < 4; ++i)
-            result |= uint32_t(bytes[static_cast<size_t>(at + i)]) << (8 * i);
-        return result;
-    }
-};
+using detail::Reader;
 } // namespace
 
 Region Image::locate(uint32_t rva, uint32_t size) const

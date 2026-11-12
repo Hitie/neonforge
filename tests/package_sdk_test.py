@@ -21,6 +21,26 @@ spec.loader.exec_module(package_sdk)
 
 
 class DistributionTests(unittest.TestCase):
+    def test_extracted_sdk_unwind_inspector_and_native_consumer(self):
+        result=package_sdk.build_distributions(SOURCE,BUILD,self.root/'dist')
+        with zipfile.ZipFile(self.root/'dist'/result['sdk']['name']) as archive:archive.extractall(self.root/'unwind-sdk')
+        sdk=next((self.root/'unwind-sdk').iterdir());tool=sdk/'tools/nf_image.exe';image=sdk/'runtime/NeonForge.Core.dll'
+        run=subprocess.run([str(tool),'inspect',str(image),'--symbol','nf_get_api'],capture_output=True,timeout=20)
+        self.assertEqual(run.returncode,0,run.stdout+run.stderr);symbol=json.loads(run.stdout)
+        run=subprocess.run([str(tool),'unwind',str(image),'--rva',symbol['rva']],capture_output=True,timeout=20)
+        self.assertEqual(run.returncode,0,run.stdout+run.stderr);report=json.loads(run.stdout)
+        self.assertTrue(report['found']);self.assertGreater(int(report['function_count']),0)
+        self.assertFalse(report['activation_authorized']);self.assertFalse(report['game_tested'])
+        self.assertTrue((sdk/'docs/unwind-metadata.md').is_file())
+        project=self.root/'unwind-client';project.mkdir()
+        (project/'CMakeLists.txt').write_text('cmake_minimum_required(VERSION 3.25)\nproject(UnwindClient LANGUAGES CXX)\nset(CMAKE_CXX_STANDARD 20)\nadd_executable(unwind_client "'+(sdk/'examples/native/unwind_ranges.cpp').as_posix()+'")\ntarget_include_directories(unwind_client PRIVATE "'+(sdk/'include').as_posix()+'")\ntarget_link_libraries(unwind_client PRIVATE "'+(sdk/'lib/NeonForge.Image.lib').as_posix()+'")\n')
+        for command in (['cmake','-S',str(project),'-B',str(project/'build'),'-A','x64'],['cmake','--build',str(project/'build'),'--config','Release']):
+            built=subprocess.run(command,capture_output=True,timeout=120)
+            self.assertEqual(built.returncode,0,built.stdout+built.stderr)
+        run=subprocess.run([str(project/'build/Release/unwind_client.exe')],capture_output=True,timeout=20)
+        self.assertEqual(run.returncode,0,run.stdout+run.stderr)
+        self.assertEqual(json.loads(run.stdout),{'declared_begin':'4096','declared_end':'4128','exclusive_end':True,'activation_authorized':False,'engine_adapter_ready':False,'game_tested':False})
+
     def test_extracted_sdk_symbol_contract(self):
         result=package_sdk.build_distributions(SOURCE,BUILD,self.root/'dist')
         with zipfile.ZipFile(self.root/'dist'/result['sdk']['name']) as archive:archive.extractall(self.root/'contract-sdk')

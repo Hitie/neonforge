@@ -4,6 +4,7 @@
 #include <iostream>
 #include <limits>
 #include <neonforge/image.hpp>
+#include <neonforge/unwind.hpp>
 
 namespace
 {
@@ -73,11 +74,70 @@ Json region(const Region &r)
                              {"writable", Json(r.writable)},
                              {"executable", Json(r.executable)}});
 }
+int unwind_command(int argc, wchar_t **argv)
+{
+    if (argc != 3 && argc != 5)
+        throw Error("image_arguments");
+    std::optional<uint32_t> query;
+    if (argc == 5)
+    {
+        if (std::wstring_view(argv[3]) != L"--rva")
+            throw Error("image_arguments");
+        query = number(argv[4]);
+    }
+    const auto bytes = read_file(argv[2]);
+    const auto table = parse_unwind(bytes);
+    auto report = flags();
+    report["status"] =
+        Json(std::string(table.functions().empty() ? "unwind_absent" : "static_unwind_metadata"));
+    report["file_sha256"] = Json(digest(bytes));
+    report["function_count"] = num(table.functions().size());
+    report["unwind_info_count"] = num(table.unwind_info_count());
+    report["metadata_bytes"] = num(table.metadata_bytes());
+    uint32_t chained = 0, handlers = 0, max_depth = 0;
+    for (const auto &f : table.functions())
+    {
+        chained += bool(f.flags & 4);
+        handlers += bool(f.handler_rva);
+        max_depth = (std::max)(max_depth, uint32_t{f.chain_depth});
+    }
+    report["chained_functions"] = num(chained);
+    report["handler_functions"] = num(handlers);
+    report["max_chain_depth"] = num(max_depth);
+    int result = 0;
+    if (query)
+    {
+        const auto *f = table.function_at(*query);
+        report["found"] = Json(f != nullptr);
+        if (!f)
+            result = 2;
+        else
+            report["function"] =
+                Json(Json::Object{{"begin_rva", num(f->begin_rva)},
+                                  {"end_rva", num(f->end_rva)},
+                                  {"unwind_rva", num(f->unwind_rva)},
+                                  {"primary_begin_rva", num(f->primary_begin_rva)},
+                                  {"primary_end_rva", num(f->primary_end_rva)},
+                                  {"chain_depth", num(f->chain_depth)},
+                                  {"version", num(f->version)},
+                                  {"prolog_bytes", num(f->prolog_size)},
+                                  {"code_slots", num(f->code_slots)},
+                                  {"operation_count", num(f->operation_count)},
+                                  {"frame_register", num(f->frame_register)},
+                                  {"frame_offset_bytes", num(f->frame_offset_bytes)},
+                                  {"exception_handler", Json(bool(f->primary_flags & 1))},
+                                  {"termination_handler", Json(bool(f->primary_flags & 2))}});
+    }
+    std::cout << nf::to_json(Json(std::move(report))) << '\n';
+    return result;
+}
 int run(int argc, wchar_t **argv)
 {
     if (argc < 3)
         throw Error("image_arguments");
     auto command = std::wstring_view(argv[1]);
+    if (command == L"unwind")
+        return unwind_command(argc, argv);
     if (command == L"verify")
     {
         if (argc != 4)

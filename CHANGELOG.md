@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.26 development SDK
+
+- Add bounded x64 v1 runtime-function and chained-unwind metadata inspection.
+- Check declared code ranges, opcode slots, frame fields, shared records, cycles and chain depth.
+- Add a native range-lookup helper and offline inspector query without stack unwinding or handler execution.
+- Ship an original synthetic consumer and document unsupported formats and semantic limits.
+
 ## 0.1.25 development SDK
 
 - Add strict offline symbol contracts with exact image identity, direct selectors and checked span hashes.

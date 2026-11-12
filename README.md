@@ -13,7 +13,7 @@
 
 An original Cyberpunk 2077 modding-platform project with a new API for mod authors. The long-term target brings native plugins, scripting, database edits, resources, game services and developer tools into one package.
 
-**Current build: 0.1.25 development SDK.** The standalone native runtime, Lua layer, offline compiler and developer tools work. An original Windows message bridge runs in its own fixture process; game attachment remains unavailable. Game hooks, TweakDB, resource extensions, game bytecode and game UI are not implemented yet. This build does not replace ArchiveXL, Cyber Engine Tweaks, TweakXL, RED4ext, Codeware or redscript. It has not been tested inside Cyberpunk.
+**Current build: 0.1.26 development SDK.** The standalone native runtime, Lua layer, offline compiler and developer tools work. An original Windows message bridge runs in its own fixture process; game attachment remains unavailable. Game hooks, TweakDB, resource extensions, game bytecode and game UI are not implemented yet. This build does not replace ArchiveXL, Cyber Engine Tweaks, TweakXL, RED4ext, Codeware or redscript. It has not been tested inside Cyberpunk.
 
 ## Working now
 
@@ -39,6 +39,7 @@ An original Cyberpunk 2077 modding-platform project with a new API for mod autho
 - Versioned settings migration, native project generation and exact-build diagnostics.
 - Original [offline PE image model](docs/image-metadata.md), checked code/data spans and bounded export inspection through a native CLI and C++20 helper.
 - Exact [offline symbol contracts](docs/symbol-contracts.md) binding all selected image/export/span byte requirements without enabling an adapter.
+- Bounded [offline unwind metadata](docs/unwind-metadata.md), declared x64 ranges and chained-record checks without executing handlers or unwinding a stack.
 - A Windows system-library probe for future bootstrap work. It is not a game bootstrap.
 
 See [feature status](docs/status.md), [SDK contracts](docs/api.md), [development](docs/development.md) and [package tools](docs/tools.md).

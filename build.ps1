@@ -36,15 +36,17 @@ try {
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\src\json.cpp') ($PSScriptRoot+'\src\manifest.cpp') ($PSScriptRoot+'\tests\package_tests.cpp') '/Fe:nf_package_tests.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
-  & ($bin+'\cl.exe') @common '/experimental:deterministic' ('/pathmap:'+$dest+'=.') '/c' ($PSScriptRoot+'\src\image_model.cpp')
+  & ($bin+'\cl.exe') @common '/experimental:deterministic' ('/pathmap:'+$dest+'=.') '/c' ($PSScriptRoot+'\src\image_model.cpp') ($PSScriptRoot+'\src\image_unwind.cpp')
   if($LASTEXITCODE){exit $LASTEXITCODE}
-  & ($bin+'\lib.exe') '/nologo' '/OUT:NeonForge.Image.lib' 'image_model.obj'
+  & ($bin+'\lib.exe') '/nologo' '/OUT:NeonForge.Image.lib' 'image_model.obj' 'image_unwind.obj'
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\src\image_cli.cpp') ($PSScriptRoot+'\src\image_file.cpp') ($PSScriptRoot+'\src\image_contract.cpp') 'NeonForge.Image.lib' 'json.obj' 'bcrypt.lib' '/Fe:nf_image.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\image_contract_tests.cpp') 'image_file.obj' 'image_contract.obj' 'NeonForge.Image.lib' 'json.obj' 'bcrypt.lib' '/Fe:nf_image_contract_tests.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\image_tests.cpp') 'NeonForge.Image.lib' '/Fe:nf_image_tests.exe'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\unwind_tests.cpp') 'NeonForge.Image.lib' '/Fe:nf_unwind_tests.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common '/LD' ($PSScriptRoot+'\tests\image_fixture.cpp') '/Fe:nf_image_fixture.dll' '/link' ('/DEF:'+$PSScriptRoot+'\tests\image_fixture.def')
   if($LASTEXITCODE){exit $LASTEXITCODE}
@@ -149,6 +151,8 @@ try {
   if($LASTEXITCODE){exit $LASTEXITCODE}
   if(-not $SkipTests){
     & .\nf_image_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
+    & .\nf_unwind_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
+    & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\unwind_cli_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_image_contract_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\image_cli_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\symbol_contract_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}

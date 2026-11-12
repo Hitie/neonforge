@@ -15,6 +15,8 @@ Reports contain the input SHA-256, byte counts, section permissions, RVAs and fi
 
 Use [`verify <offline-image> <contract.json>`](symbol-contracts.md) to require an exact image hash/kind and every selected export/RVA, permission and byte hash in one bounded offline contract. Verification reports use numeric entry indexes and omit supplied names, IDs and resolved locations. A full match remains static diagnostic evidence with activation disabled.
 
+Use [`unwind <offline-image> [--rva <decimal>]`](unwind-metadata.md) for explicit bounded v1 runtime-function/chained-unwind structure checks. This opt-in command leaves ordinary image/contract parsing independent of exception metadata. A declared range is not a verified complete function or an engine-call capability.
+
 ## Range rules
 
 Files are limited to 512 MiB and 96 sections. The parser checks DOS/PE headers, the AMD64/PE32+ executable flags, optional-header/directory bounds, alignment, section-table coverage and nonoverlapping raw/virtual ranges. It reads explicit little-endian fields with checked bounds, rather than casting input bytes into native structures. It validates the section/export subset, not every PE directory or the complete Windows loader contract.
