@@ -21,6 +21,26 @@ spec.loader.exec_module(package_sdk)
 
 
 class DistributionTests(unittest.TestCase):
+    def test_extracted_sdk_image_tool_and_static_consumer(self):
+        result=package_sdk.build_distributions(SOURCE,BUILD,self.root/'dist')
+        with zipfile.ZipFile(self.root/'dist'/result['sdk']['name']) as archive:archive.extractall(self.root/'image-sdk')
+        sdk=next((self.root/'image-sdk').iterdir())
+        run=subprocess.run([str(sdk/'tools/nf_image.exe'),'inspect',str(sdk/'runtime/NeonForge.Core.dll'),'--symbol','nf_get_api'],capture_output=True,timeout=20)
+        self.assertEqual(run.returncode,0,run.stdout+run.stderr)
+        report=json.loads(run.stdout)
+        self.assertTrue(report['found'])
+        self.assertFalse(report['activation_authorized'])
+        self.assertFalse(report['game_tested'])
+        self.assertTrue((sdk/'docs/image-metadata.md').is_file())
+        project=self.root/'image-client';project.mkdir()
+        (project/'CMakeLists.txt').write_text('cmake_minimum_required(VERSION 3.25)\nproject(ImageClient LANGUAGES CXX)\nset(CMAKE_CXX_STANDARD 20)\nadd_executable(image_client "'+(sdk/'examples/native/image_ranges.cpp').as_posix()+'")\ntarget_include_directories(image_client PRIVATE "'+(sdk/'include').as_posix()+'")\ntarget_link_libraries(image_client PRIVATE "'+(sdk/'lib/NeonForge.Image.lib').as_posix()+'")\n')
+        for command in (['cmake','-S',str(project),'-B',str(project/'build'),'-A','x64'],['cmake','--build',str(project/'build'),'--config','Release']):
+            built=subprocess.run(command,capture_output=True,timeout=120)
+            self.assertEqual(built.returncode,0,built.stdout+built.stderr)
+        run=subprocess.run([str(project/'build/Release/image_client.exe')],capture_output=True,timeout=20)
+        self.assertEqual(run.returncode,0,run.stdout+run.stderr)
+        self.assertEqual(json.loads(run.stdout),{'file_offset':'512','bytes':'16','padding_refused':True,'activation_authorized':False,'engine_adapter_ready':False,'game_tested':False})
+
     def test_extracted_sdk_adapter_identity_policy(self):
         result=package_sdk.build_distributions(SOURCE,BUILD,self.root/'dist')
         with zipfile.ZipFile(self.root/'dist'/result['sdk']['name']) as archive:archive.extractall(self.root/'policy-sdk')

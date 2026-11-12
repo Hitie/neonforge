@@ -7,16 +7,16 @@ import struct
 import zipfile
 from pathlib import Path
 
-VERSION = '0.1.23-dev.1'
-REQUIRED_BINARIES = ('neonforge.exe', 'NeonForge.Core.dll', 'NeonForge.Bootstrap.dll', 'NeonForge.Window.dll', 'nf_window_host.exe', 'nf_bootstrap_harness.exe', 'nf_console.exe', 'nf_example.dll', 'nf_consumer.dll', 'nf_winmm_probe.exe', 'nf_benchmark.exe', 'nf_typed_example.exe', 'nf_data_values_example.exe', 'nf_math_values_example.exe', 'nf_jobs_example.exe', 'nf_script_benchmark.exe', 'nf_data.exe', 'nf_resources.exe', 'nf_compiler.exe')
-IMPORT_LIBRARIES = ('NeonForge.Core.lib', 'NeonForge.Bootstrap.lib')
+VERSION = '0.1.24-dev.1'
+REQUIRED_BINARIES = ('neonforge.exe', 'NeonForge.Core.dll', 'NeonForge.Bootstrap.dll', 'NeonForge.Window.dll', 'nf_window_host.exe', 'nf_bootstrap_harness.exe', 'nf_console.exe', 'nf_example.dll', 'nf_consumer.dll', 'nf_winmm_probe.exe', 'nf_benchmark.exe', 'nf_typed_example.exe', 'nf_data_values_example.exe', 'nf_math_values_example.exe', 'nf_jobs_example.exe', 'nf_script_benchmark.exe', 'nf_data.exe', 'nf_resources.exe', 'nf_compiler.exe', 'nf_image.exe')
+IMPORT_LIBRARIES = ('NeonForge.Core.lib', 'NeonForge.Bootstrap.lib', 'NeonForge.Image.lib')
 ROOT_FILES = {'.gitattributes', '.clang-format', '.gitignore', 'CMakeLists.txt', 'build.ps1', 'README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'CONTRIBUTING.md', 'SECURITY.md', '.github/CODEOWNERS', 'benchmarks/results/baseline.json', 'benchmarks/results/candidate.json'}
 DIRECTORIES = {
     'src': {'.cpp', '.hpp', '.h'},
     'include': {'.h', '.hpp'},
     'examples': {'.c', '.cpp', '.h', '.hpp', '.json', '.lua', '.nfs'},
     'third_party/lua': {'.c', '.h', '.hpp', '.txt', '.json'},
-    'tests': {'.c', '.cpp', '.h', '.hpp', '.py', '.js'},
+    'tests': {'.c', '.cpp', '.h', '.hpp', '.py', '.js', '.def'},
     'tools': {'.py'},
     'docs': {'.md'},
     'schemas': {'.json'},
@@ -132,6 +132,11 @@ def build_distributions(source, build, output):
     bootstrap_library_data = bootstrap_library.read_bytes()
     if not bootstrap_library_data.startswith(b'!<arch>\n'):
         raise PackageError('Invalid bootstrap import library')
+    image_library = build / 'NeonForge.Image.lib'
+    _regular(image_library)
+    image_library_data = image_library.read_bytes()
+    if not image_library_data.startswith(b'!<arch>\n'):
+        raise PackageError('Invalid image metadata static library')
     original = {}
     for path in source_files(source):
         _export_path(source, path)
@@ -167,8 +172,10 @@ def build_distributions(source, build, output):
         'runtime/nf_data.exe': binaries['nf_data.exe'],
         'runtime/nf_resources.exe': binaries['nf_resources.exe'],
         'runtime/nf_compiler.exe': binaries['nf_compiler.exe'],
+        'tools/nf_image.exe': binaries['nf_image.exe'],
         'lib/NeonForge.Core.lib': library_data,
         'lib/NeonForge.Bootstrap.lib': bootstrap_library_data,
+        'lib/NeonForge.Image.lib': image_library_data,
         'examples/mods/org.neonforge.example/plugin.dll': binaries['nf_example.dll'],
         'examples/mods/org.neonforge.consumer/plugin.dll': binaries['nf_consumer.dll'],
         'examples/mods/org.neonforge.example/manifest.json': original['examples/manifests/provider.json'],
@@ -209,6 +216,8 @@ Run runtime/nf_bootstrap_harness.exe for the original offline surrogate and call
 Run python tools/window_smoke.py --runtime runtime for actual DLL loading in the original hidden-window fixture, typed results and owner-thread cleanup. The bootstrap remains resident until that fixture exits. Game attachment is disabled; see docs/window-bridge.md.
 
 Use python tools/adapter_policy.py <baseline> --image <offline-copy> --metadata <offline-copy> to compare identity-only baselines. Reports keep activation disabled and list required runtime evidence. See docs/adapter-policy.md.
+
+Use tools/nf_image.exe inspect <offline-image> or span <offline-image> <decimal-rva> <decimal-length> --code for checked PE32+/AMD64 section and export metadata. Reports omit paths and symbol names; forwarded exports are never followed. The original C++20 helper is in lib/NeonForge.Image.lib; see docs/image-metadata.md. Static evidence does not establish a callable address or authorize activation.
 
 Use runtime/nf_console.exe check examples/console/original-workbench.json to validate settings and bindings. Run-Workbench.cmd opens a self-contained offline UI preview with a rebindable Backslash menu key and a downloadable native command queue. See docs/developer-console.md. Edits remain local; no game connection or automatic persistence is enabled.
 

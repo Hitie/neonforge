@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.24 development SDK
+
+- Add an original C++20 PE32+/AMD64 metadata library with checked code/data/zero-fill spans.
+- Validate export names, ordinal holes, aliases and bounded forwarders without resolving live addresses.
+- Add a read-only native inspector with pinned local files and path-free reports.
+- Ship the static helper library, synthetic consumer and offline image guide.
+
 ## 0.1.23 development SDK
 
 - Add strict read-only comparison of identity baselines against selected offline executable/metadata files.

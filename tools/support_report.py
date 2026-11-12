@@ -9,7 +9,8 @@ import windows_files as files
 
 ARTIFACTS={'host':'runtime/neonforge.exe','core':'runtime/NeonForge.Core.dll',
            'bootstrap':'runtime/NeonForge.Bootstrap.dll','console':'runtime/nf_console.exe',
-           'compiler':'runtime/nf_compiler.exe','data':'runtime/nf_data.exe','resources':'runtime/nf_resources.exe'}
+           'compiler':'runtime/nf_compiler.exe','data':'runtime/nf_data.exe','resources':'runtime/nf_resources.exe',
+           'image_inspector':'tools/nf_image.exe','image_model':'lib/NeonForge.Image.lib'}
 
 
 class ReportError(RuntimeError):

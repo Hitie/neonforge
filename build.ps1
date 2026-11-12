@@ -36,6 +36,16 @@ try {
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\src\json.cpp') ($PSScriptRoot+'\src\manifest.cpp') ($PSScriptRoot+'\tests\package_tests.cpp') '/Fe:nf_package_tests.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common '/experimental:deterministic' ('/pathmap:'+$dest+'=.') '/c' ($PSScriptRoot+'\src\image_model.cpp')
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\lib.exe') '/nologo' '/OUT:NeonForge.Image.lib' 'image_model.obj'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common ($PSScriptRoot+'\src\image_cli.cpp') ($PSScriptRoot+'\src\image_file.cpp') 'NeonForge.Image.lib' 'json.obj' 'bcrypt.lib' '/Fe:nf_image.exe'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\image_tests.cpp') 'NeonForge.Image.lib' '/Fe:nf_image_tests.exe'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common '/LD' ($PSScriptRoot+'\tests\image_fixture.cpp') '/Fe:nf_image_fixture.dll' '/link' ('/DEF:'+$PSScriptRoot+'\tests\image_fixture.def')
+  if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common '/c' ($PSScriptRoot+'\src\developer_model.cpp') ($PSScriptRoot+'\src\developer_preview.cpp')
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\developer_tests.cpp') 'developer_model.obj' 'developer_preview.obj' 'json.obj' '/Fe:nf_developer_tests.exe'
@@ -136,6 +146,8 @@ try {
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\plugin_abi_test.cpp') '/Fe:nf_plugin_abi_test.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
   if(-not $SkipTests){
+    & .\nf_image_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
+    & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\image_cli_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_package_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_data_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\data_cli_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}

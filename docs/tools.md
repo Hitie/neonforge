@@ -40,6 +40,8 @@ Run with the relevant host/game closed. The tool checks `schema_version`, reject
 
 ## Exact-build doctor
 
+For selected offline PE32+/AMD64 files, `nf_image inspect <image>` reports bounded section/export metadata, and `nf_image span <image> <decimal-rva> <decimal-length> --code` requires nonwritable file-backed code. The SDK places it under `tools/`; source builds place it alongside the runtime. See [image metadata](image-metadata.md) for file checks, C++ helper ownership and static-evidence limits.
+
 ```powershell
 python tools/forge.py doctor "C:/Program Files (x86)/Steam/steamapps/common/Cyberpunk 2077"
 ```

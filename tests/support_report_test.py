@@ -22,7 +22,9 @@ class SupportReportTests(unittest.TestCase):
         self.publish()
 
     def publish(self):
-        for name,data in self.payloads.items():(self.sdk/name).write_bytes(data)
+        for name,data in self.payloads.items():
+            (self.sdk/name).parent.mkdir(parents=True,exist_ok=True)
+            (self.sdk/name).write_bytes(data)
         (self.sdk/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(data).hexdigest()+'  '+name+'\n' for name,data in self.payloads.items()))
 
     def runtime(self):
