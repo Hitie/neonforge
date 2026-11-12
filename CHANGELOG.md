@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.20 development SDK
+
+- Add an original thread-directed Windows DLL bridge and a smoke runner restricted to its own hidden-window fixture.
+- Verify streamed image/Core hashes, window/thread/controller identity, stale requests and bounded control records.
+- Exercise repeated attachment, failed-start rollback, retained cleanup responsibility and controller-loss cleanup.
+- Keep game attachment and engine capabilities unavailable.
+
 ## 0.1.19 development SDK
 
 - Add opt-in standalone host phase timings while preserving default output and unsafe-unload behavior.

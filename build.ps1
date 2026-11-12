@@ -68,6 +68,20 @@ try {
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common '/LD' ($PSScriptRoot+'\src\bootstrap.cpp') 'resource_hash.obj' 'json.obj' 'NeonForge.Core.lib' 'bcrypt.lib' '/Fe:NeonForge.Bootstrap.dll'
   if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common '/LD' ($PSScriptRoot+'\src\window_bootstrap.cpp') 'user32.lib' 'bcrypt.lib' 'advapi32.lib' '/Fe:NeonForge.Window.dll'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\window_host.cpp') 'user32.lib' '/Fe:nf_window_host.exe'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\window_identity_cli.cpp') 'bcrypt.lib' '/Fe:nf_window_identity.exe'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common '/LD' ($PSScriptRoot+'\tests\window_failing_core.cpp') '/Fe:nf_window_bad_core.dll'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common '/LD' '/DNF_FAIL_CONTEXT' ($PSScriptRoot+'\tests\window_failing_core.cpp') '/Fe:nf_window_failing_core.dll'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common '/LD' '/DNF_FAIL_CONTEXT' '/DNF_FAIL_DESTROY_ONCE' ($PSScriptRoot+'\tests\window_failing_core.cpp') '/Fe:nf_window_retained_core.dll'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common '/LD' '/DNF_FAIL_CONTEXT' '/DNF_PARTIAL_TABLE' ($PSScriptRoot+'\tests\window_failing_core.cpp') '/Fe:nf_window_partial_core.dll'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\bootstrap_tests.cpp') '/Fe:nf_bootstrap_tests.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\examples\native\bootstrap_harness.cpp') '/Fe:nf_bootstrap_harness.exe'
@@ -155,6 +169,7 @@ try {
     & .\nf_plugin_abi_test.exe .\nf_example.dll .\nf_consumer.dll .\nf_generated.dll;if($LASTEXITCODE){exit $LASTEXITCODE}
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\host_integration.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\host_profile_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
+    & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\window_smoke_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\startup_benchmark_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\script_integration.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\script_quotas_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}

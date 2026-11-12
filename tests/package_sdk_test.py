@@ -21,6 +21,20 @@ spec.loader.exec_module(package_sdk)
 
 
 class DistributionTests(unittest.TestCase):
+    def test_extracted_sdk_window_bridge(self):
+        result=package_sdk.build_distributions(SOURCE,BUILD,self.root/'dist')
+        with zipfile.ZipFile(self.root/'dist'/result['sdk']['name']) as archive:archive.extractall(self.root/'window-sdk')
+        sdk=next((self.root/'window-sdk').iterdir())
+        run=subprocess.run([sys.executable,'-O',str(sdk/'tools/window_smoke.py'),'--runtime',str(sdk/'runtime'),'--cycles','3'],
+                           cwd=sdk,capture_output=True,timeout=30)
+        self.assertEqual(run.returncode,0,run.stderr)
+        report=json.loads(run.stdout)
+        self.assertEqual(report['core_version'],package_sdk.VERSION.split('-')[0])
+        self.assertEqual((report['cycles'],report['answer'],report['callbacks_per_cycle']),(3,42,8))
+        self.assertTrue(report['core_cleanup_verified'])
+        self.assertTrue(report['bootstrap_resident_until_exit'])
+        self.assertFalse(report['game_tested'])
+
     def test_extracted_sdk_structured_native_values(self):
         result=package_sdk.build_distributions(SOURCE,BUILD,self.root/'dist')
         with zipfile.ZipFile(self.root/'dist'/result['sdk']['name']) as archive:archive.extractall(self.root/'data-sdk')

@@ -7,8 +7,8 @@ import struct
 import zipfile
 from pathlib import Path
 
-VERSION = '0.1.19-dev.1'
-REQUIRED_BINARIES = ('neonforge.exe', 'NeonForge.Core.dll', 'NeonForge.Bootstrap.dll', 'nf_bootstrap_harness.exe', 'nf_console.exe', 'nf_example.dll', 'nf_consumer.dll', 'nf_winmm_probe.exe', 'nf_benchmark.exe', 'nf_typed_example.exe', 'nf_data_values_example.exe', 'nf_math_values_example.exe', 'nf_jobs_example.exe', 'nf_script_benchmark.exe', 'nf_data.exe', 'nf_resources.exe', 'nf_compiler.exe')
+VERSION = '0.1.20-dev.1'
+REQUIRED_BINARIES = ('neonforge.exe', 'NeonForge.Core.dll', 'NeonForge.Bootstrap.dll', 'NeonForge.Window.dll', 'nf_window_host.exe', 'nf_bootstrap_harness.exe', 'nf_console.exe', 'nf_example.dll', 'nf_consumer.dll', 'nf_winmm_probe.exe', 'nf_benchmark.exe', 'nf_typed_example.exe', 'nf_data_values_example.exe', 'nf_math_values_example.exe', 'nf_jobs_example.exe', 'nf_script_benchmark.exe', 'nf_data.exe', 'nf_resources.exe', 'nf_compiler.exe')
 IMPORT_LIBRARIES = ('NeonForge.Core.lib', 'NeonForge.Bootstrap.lib')
 ROOT_FILES = {'.gitattributes', '.clang-format', '.gitignore', 'CMakeLists.txt', 'build.ps1', 'README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'CONTRIBUTING.md', 'SECURITY.md', '.github/CODEOWNERS', 'benchmarks/results/baseline.json', 'benchmarks/results/candidate.json'}
 DIRECTORIES = {
@@ -155,6 +155,8 @@ def build_distributions(source, build, output):
         'runtime/neonforge.exe': binaries['neonforge.exe'],
         'runtime/NeonForge.Core.dll': binaries['NeonForge.Core.dll'],
         'runtime/NeonForge.Bootstrap.dll': binaries['NeonForge.Bootstrap.dll'],
+        'runtime/NeonForge.Window.dll': binaries['NeonForge.Window.dll'],
+        'runtime/nf_window_host.exe': binaries['nf_window_host.exe'],
         'runtime/nf_bootstrap_harness.exe': binaries['nf_bootstrap_harness.exe'],
         'runtime/nf_console.exe': binaries['nf_console.exe'],
         'runtime/nf_typed_example.exe': binaries['nf_typed_example.exe'],
@@ -182,7 +184,7 @@ def build_distributions(source, build, output):
             sdk[name] = data
         elif name.startswith(('examples/native/', 'examples/scripts/', 'examples/data/', 'examples/resources/', 'examples/compiler/', 'examples/console/', 'examples/authoring/')):
             sdk[name] = data
-        elif name.startswith(('docs/', 'schemas/', 'adapters/', 'benchmarks/results/')) or name in {'tools/forge.py', 'tools/authoring.py', 'tools/support_report.py', 'tools/startup_benchmark.py', 'tools/settings_migrations.py', 'tools/package_transactions.py', 'tools/benchmark.py', 'tools/game_audit.py', 'tools/data_store.py', 'tools/windows_files.py', 'tools/compiler_cache.py', 'tools/compiler_workspace.py'}:
+        elif name.startswith(('docs/', 'schemas/', 'adapters/', 'benchmarks/results/')) or name in {'tools/forge.py', 'tools/authoring.py', 'tools/support_report.py', 'tools/startup_benchmark.py', 'tools/window_smoke.py', 'tools/settings_migrations.py', 'tools/package_transactions.py', 'tools/benchmark.py', 'tools/game_audit.py', 'tools/data_store.py', 'tools/windows_files.py', 'tools/compiler_cache.py', 'tools/compiler_workspace.py'}:
             sdk[name] = data
     sdk['README.md'] = f'''# NEONFORGE Core {VERSION} — standalone SDK
 
@@ -203,6 +205,8 @@ Run-Typed-Demo.cmd demonstrates signature lookup and typed native invocation fro
 Run runtime/nf_jobs_example.exe for copied worker input and creating-thread completion through the negotiated jobs API. See docs/worker-jobs.md. Background work remains independent of game threads and engine services.
 
 Run runtime/nf_bootstrap_harness.exe for the original offline surrogate and callback-slot adapter. It verifies startup, frame routing, restoration and runtime release. See docs/bootstrap-harness.md. This is not a Cyberpunk loader or a machine-code hook implementation.
+
+Run python tools/window_smoke.py --runtime runtime for actual DLL loading in the original hidden-window fixture, typed results and owner-thread cleanup. The bootstrap remains resident until that fixture exits. Game attachment is disabled; see docs/window-bridge.md.
 
 Use runtime/nf_console.exe check examples/console/original-workbench.json to validate settings and bindings. Run-Workbench.cmd opens a self-contained offline UI preview with a rebindable Backslash menu key and a downloadable native command queue. See docs/developer-console.md. Edits remain local; no game connection or automatic persistence is enabled.
 

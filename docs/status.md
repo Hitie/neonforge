@@ -1,6 +1,6 @@
 # Capability and evidence status
 
-Development SDK 0.1.19. The full project remains unfinished.
+Development SDK 0.1.20. The full project remains unfinished.
 
 | Area | Current state |
 | --- | --- |
@@ -22,6 +22,7 @@ Development SDK 0.1.19. The full project remains unfinished.
 | Exact-build/PE/address diagnostics | Read-only identity/metadata tooling; no validated engine call map |
 | Windows WINMM export probe | System-library experiment; no game bootstrap qualification |
 | Original offline bootstrap and callback-slot surrogate | Implemented and tested outside the game; see [bootstrap harness](bootstrap-harness.md) |
+| Original thread-directed Windows DLL bridge | Actual cross-process fixture, identity refusals, owner-thread work, repeat sessions and cleanup; see [window bridge](window-bridge.md). Game attachment remains disabled |
 | Developer console, setting/input schemas and browser workbench | Implemented and tested outside the game; command queue requires native validation; see [developer console](developer-console.md) |
 | Original game-loadable bootstrap | Not implemented/qualified |
 | Engine lifecycle, native registration and reflection | Not implemented |
