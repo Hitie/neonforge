@@ -7,7 +7,9 @@ import struct
 import zipfile
 from pathlib import Path
 
-VERSION = '0.1.14-dev.1'
+VERSION = '0.1.15-dev.2'
+REQUIRED_BINARIES = ('neonforge.exe', 'NeonForge.Core.dll', 'NeonForge.Bootstrap.dll', 'nf_bootstrap_harness.exe', 'nf_console.exe', 'nf_example.dll', 'nf_consumer.dll', 'nf_winmm_probe.exe', 'nf_benchmark.exe', 'nf_typed_example.exe', 'nf_jobs_example.exe', 'nf_script_benchmark.exe', 'nf_data.exe', 'nf_resources.exe', 'nf_compiler.exe')
+IMPORT_LIBRARIES = ('NeonForge.Core.lib', 'NeonForge.Bootstrap.lib')
 ROOT_FILES = {'.gitattributes', '.clang-format', '.gitignore', 'CMakeLists.txt', 'build.ps1', 'README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'CONTRIBUTING.md', 'SECURITY.md', '.github/CODEOWNERS', 'benchmarks/results/baseline.json', 'benchmarks/results/candidate.json'}
 DIRECTORIES = {
     'src': {'.cpp', '.hpp', '.h'},
@@ -72,7 +74,7 @@ def source_files(root):
             if not current.is_dir():
                 raise PackageError('Expected an original source directory: ' + str(current))
             for path in sorted(current.iterdir()):
-                if path.name in {'__pycache__', '.git', '.vs'}:
+                if path.name in {'__pycache__', '.git', '.vs', '.nf-settings'}:
                     continue
                 _export_path(root, path)
                 if path.is_dir():
@@ -119,7 +121,7 @@ def _checksums(entries):
 
 def build_distributions(source, build, output):
     source, build, output = Path(source).resolve(), Path(build).resolve(), Path(output).resolve()
-    binaries = {name: _native(build / name) for name in ['neonforge.exe', 'NeonForge.Core.dll', 'NeonForge.Bootstrap.dll', 'nf_bootstrap_harness.exe', 'nf_console.exe', 'nf_example.dll', 'nf_consumer.dll', 'nf_winmm_probe.exe', 'nf_benchmark.exe', 'nf_typed_example.exe', 'nf_jobs_example.exe', 'nf_script_benchmark.exe', 'nf_data.exe', 'nf_resources.exe', 'nf_compiler.exe']}
+    binaries = {name: _native(build / name) for name in REQUIRED_BINARIES}
     import_library = build / 'NeonForge.Core.lib'
     _regular(import_library)
     library_data = import_library.read_bytes()
@@ -178,7 +180,7 @@ def build_distributions(source, build, output):
             sdk[name] = data
         elif name.startswith(('examples/native/', 'examples/scripts/', 'examples/data/', 'examples/resources/', 'examples/compiler/', 'examples/console/', 'examples/authoring/')):
             sdk[name] = data
-        elif name.startswith(('docs/', 'schemas/', 'adapters/', 'benchmarks/results/')) or name in {'tools/forge.py', 'tools/authoring.py', 'tools/support_report.py', 'tools/package_transactions.py', 'tools/benchmark.py', 'tools/game_audit.py', 'tools/data_store.py', 'tools/windows_files.py', 'tools/compiler_cache.py', 'tools/compiler_workspace.py'}:
+        elif name.startswith(('docs/', 'schemas/', 'adapters/', 'benchmarks/results/')) or name in {'tools/forge.py', 'tools/authoring.py', 'tools/support_report.py', 'tools/settings_migrations.py', 'tools/package_transactions.py', 'tools/benchmark.py', 'tools/game_audit.py', 'tools/data_store.py', 'tools/windows_files.py', 'tools/compiler_cache.py', 'tools/compiler_workspace.py'}:
             sdk[name] = data
     sdk['README.md'] = f'''# NEONFORGE Core {VERSION} — standalone SDK
 
@@ -197,6 +199,8 @@ Run runtime/nf_bootstrap_harness.exe for the original offline surrogate and call
 Use runtime/nf_console.exe check examples/console/original-workbench.json to validate settings and bindings. Run-Workbench.cmd opens a self-contained offline UI preview with a rebindable Backslash menu key and a downloadable native command queue. See docs/developer-console.md. Edits remain local; no game connection or automatic persistence is enabled.
 
 Use python tools/forge.py profiles --root <existing-offline-directory> to inspect package profiles. Named profiles, receipt-owned updates and automatic process-interruption recovery are described in docs/package-profiles.md. These are offline package tools; profile selection does not install a game bootstrap or launch a game.
+
+Settings migrations persist recoverable local before/after images and preserve unknown fields. See docs/settings-migrations.md. The source package also supplies tools/release_sdk.py for local build/test/archive qualification; see docs/local-releases.md. No release command uploads files.
 
 Generate original native, Lua, data, resources, compiler or console projects with python tools/forge.py new <directory> --kind <kind> --id example.original --name "Original project". See docs/authoring.md for route commands and adaptation guidance. Use python tools/support_report.py . for a local support summary of known SDK artifacts; --runtime-report accepts an explicitly saved standalone-host report. It omits paths, logs, settings and environment details. See docs/support-reports.md.
 

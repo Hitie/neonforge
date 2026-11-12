@@ -13,7 +13,7 @@
 
 An original Cyberpunk 2077 modding-platform project with a new API for mod authors. The long-term target brings native plugins, scripting, database edits, resources, game services and developer tools into one package.
 
-**Current build: 0.1.14 development SDK.** The standalone native runtime, Lua layer, offline compiler and developer tools work. Game hooks, TweakDB, resource extensions, game bytecode and game UI are not implemented yet. This build does not replace ArchiveXL, Cyber Engine Tweaks, TweakXL, RED4ext, Codeware or redscript. It has not been tested inside Cyberpunk.
+**Current build: 0.1.15 development SDK.** The standalone native runtime, Lua layer, offline compiler and developer tools work. Game hooks, TweakDB, resource extensions, game bytecode and game UI are not implemented yet. This build does not replace ArchiveXL, Cyber Engine Tweaks, TweakXL, RED4ext, Codeware or redscript. It has not been tested inside Cyberpunk.
 
 ## Working now
 
@@ -28,6 +28,7 @@ An original Cyberpunk 2077 modding-platform project with a new API for mod autho
 - Native [developer console and workbench](docs/developer-console.md), typed setting schemas, scoped shortcuts and a rebindable Backslash menu key in an offline preview.
 - Receipt-owned [package profiles and recovery](docs/package-profiles.md), including restartable rollback after process interruption on offline Windows fixtures.
 - Original [project starters](docs/authoring.md) for six authoring routes and bounded [support summaries](docs/support-reports.md) that omit paths, logs and environment data.
+- [Recoverable settings migrations](docs/settings-migrations.md) and [local release qualification](docs/local-releases.md) with version, evidence, archive and content gates.
 - Strict manifests, semantic versions, dependency ordering and unavailable-capability checks before plugin startup.
 - Owned callbacks and deferred tasks, safe callback-list mutation, cancellation and closing/release states.
 - Versioned services with explicit leases that prevent providers from unloading while referenced.

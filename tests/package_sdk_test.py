@@ -21,6 +21,18 @@ spec.loader.exec_module(package_sdk)
 
 
 class DistributionTests(unittest.TestCase):
+    def test_extracted_sdk_recoverable_settings_migration(self):
+        result=package_sdk.build_distributions(SOURCE,BUILD,self.root/'dist')
+        with zipfile.ZipFile(self.root/'dist'/result['sdk']['name']) as archive:archive.extractall(self.root/'migration-sdk')
+        sdk=next((self.root/'migration-sdk').iterdir())
+        settings=self.root/'preferences.json';settings.write_text('{"schema_version":1,"old":7,"custom":"original-kept-value"}')
+        migrated=subprocess.run([sys.executable,str(sdk/'tools/forge.py'),'migrate-settings',str(settings),'--from-version','1','--to-version','2','--renames','{"old":"new"}'],capture_output=True,timeout=20)
+        self.assertEqual(migrated.returncode,0,migrated.stderr)
+        self.assertEqual(json.loads(migrated.stdout),{'migrated':True,'schema_version':2})
+        self.assertEqual(json.loads(settings.read_bytes())['custom'],'original-kept-value')
+        recovered=subprocess.run([sys.executable,str(sdk/'tools/forge.py'),'recover-settings','--root',str(self.root)],capture_output=True,timeout=20)
+        self.assertEqual(recovered.returncode,0,recovered.stderr)
+        self.assertEqual(json.loads(recovered.stdout)['recovered'],0)
     def test_extracted_sdk_generated_authoring_routes(self):
         result=package_sdk.build_distributions(SOURCE,BUILD,self.root/'dist')
         with zipfile.ZipFile(self.root/'dist'/result['sdk']['name']) as archive:archive.extractall(self.root/'authoring-sdk')
@@ -229,7 +241,7 @@ class DistributionTests(unittest.TestCase):
 
     def test_source_export_excludes_private_and_build_files(self):
         root = self.root / 'source'
-        for name in ['src/owned.cpp', 'LICENSE', 'build/private.cpp', 'data/save.json', 'PROGRESS.md', 'game-file-inventory.csv', 'tools/__pycache__/secret.pyc', '.github/private-key']:
+        for name in ['src/owned.cpp', 'LICENSE', 'build/private.cpp', 'data/save.json', 'PROGRESS.md', 'game-file-inventory.csv', 'tools/__pycache__/secret.pyc', '.github/private-key', 'src/.nf-settings/private.cpp', 'tools/.nf-settings/private.py', 'examples/.nf-settings/private.json']:
             path = root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text('fixture')

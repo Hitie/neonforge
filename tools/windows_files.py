@@ -24,6 +24,8 @@ _win.GetFinalPathNameByHandleW.argtypes = [wt.HANDLE, wt.LPWSTR, wt.DWORD, wt.DW
 _win.GetFinalPathNameByHandleW.restype = wt.DWORD
 _win.GetFileType.argtypes = [wt.HANDLE]
 _win.GetFileType.restype = wt.DWORD
+_win.CompareStringOrdinal.argtypes = [wt.LPCWSTR, ctypes.c_int, wt.LPCWSTR, ctypes.c_int, wt.BOOL]
+_win.CompareStringOrdinal.restype = ctypes.c_int
 _INVALID = ctypes.c_void_p(-1).value
 
 
@@ -233,6 +235,12 @@ def pinned_file(path, limit):
 def discard_directory(pinned):
     """Delete an already verified, pinned empty directory by its open handle."""
     _discard(pinned.handle)
+
+
+def ordinal_equal(left, right):
+    result = _win.CompareStringOrdinal(left, -1, right, -1, True)
+    if not result: raise FileError('ordinal comparison failed')
+    return result == 2
 
 
 def is_within(source, root):

@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.15 development SDK
+
+- Restartable per-file settings migrations with shared locking, Unicode filename handling and preserved unknown values.
+- Local release qualification with matching source/build evidence, sanitized test/benchmark reports and checked directory publication.
+- Bounded archive integrity and content gates; release verification performs no upload or game operation.
+
 ## 0.1.14 development SDK
 
 - Original starters for native, Lua, data, resource, compiler and console projects with checked directory publication.

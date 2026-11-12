@@ -14,6 +14,7 @@ import zlib
 import zipfile
 import package_transactions as transactions
 import authoring
+import settings_migrations
 
 class ForgeError(RuntimeError):
     pass
@@ -281,21 +282,13 @@ def uninstall(mod_id,root,dry_run=False,profile=None):
         writes,deletes,result,expected=plan();manager.apply(writes,deletes,expected);return result
 
 def migrate_settings(file,from_version,to_version,renames,defaults):
-    file=_no_links(file)
-    if file.stat().st_size>1048576:raise ForgeError('settings exceed 1 MiB')
-    old=_json(file.read_bytes())
-    if not isinstance(old,dict) or type(from_version) is not int or type(to_version) is not int or old.get('schema_version')!=from_version or to_version<=from_version:raise ForgeError('settings schema version mismatch')
-    if not isinstance(renames,dict) or not isinstance(defaults,dict) or 'schema_version' in renames or 'schema_version' in renames.values() or 'schema_version' in defaults:raise ForgeError('invalid migration map')
-    for source,dest in renames.items():
-        if not isinstance(source,str) or not isinstance(dest,str) or not source or not dest:raise ForgeError('invalid migration key')
-    # All renames read the original settings, so their order cannot change the result.
-    moved={source:dest for source,dest in renames.items() if source in old}
-    result={key:value for key,value in old.items() if key not in moved}
-    for source,dest in moved.items():
-        if dest in result:raise ForgeError('migration destination already exists: '+dest)
-        result[dest]=old[source]
-    for key,value in defaults.items():result.setdefault(key,value)
-    result['schema_version']=to_version;_atomic(file,_encode(result));return result
+    try:return settings_migrations.migrate(file,from_version,to_version,renames,defaults)
+    except settings_migrations.MigrationError as error:raise ForgeError(str(error)) from error
+
+
+def recover_settings(root):
+    try:return settings_migrations.recover(root)
+    except settings_migrations.MigrationError as error:raise ForgeError(str(error)) from error
 
 def scaffold(destination,mod_id,name,kind='native'):
     try:return authoring.scaffold(destination,mod_id,name,kind)
@@ -358,7 +351,7 @@ def main():
     for command in ('install','uninstall'):
         p=sub.add_parser(command);p.add_argument('package' if command=='install' else 'mod_id');p.add_argument('--root',type=Path,required=True);p.add_argument('--dry-run',action='store_true')
         p.add_argument('--profile')
-    for command in ('recover','profiles','profile-create','profile-select'):
+    for command in ('recover','profiles','profile-create','profile-select','recover-settings'):
         p=sub.add_parser(command);p.add_argument('--root',type=Path,required=True)
         if command in ('profile-create','profile-select'):p.add_argument('profile')
     p=sub.add_parser('new');p.add_argument('directory',type=Path);p.add_argument('--id',required=True);p.add_argument('--name',required=True);p.add_argument('--kind',choices=authoring.KINDS,default='native')
@@ -370,12 +363,15 @@ def main():
         elif args.command=='install':result=install(Path(args.package),args.root,args.dry_run,args.profile)
         elif args.command=='uninstall':result=uninstall(args.mod_id,args.root,args.dry_run,args.profile)
         elif args.command=='recover':result=recover(args.root)
+        elif args.command=='recover-settings':result=recover_settings(args.root)
         elif args.command=='profiles':result=profile_list(args.root)
         elif args.command=='profile-create':result=profile_create(args.root,args.profile)
         elif args.command=='profile-select':result=profile_select(args.root,args.profile)
         elif args.command=='new':result=scaffold(args.directory,args.id,args.name,args.kind)
         elif args.command=='doctor':result=doctor(args.game_root,args.baseline)
-        else:result=migrate_settings(args.file,args.from_version,args.to_version,_json(args.renames),_json(args.defaults))
+        else:
+            migrated=migrate_settings(args.file,args.from_version,args.to_version,_json(args.renames),_json(args.defaults))
+            result={'migrated':True,'schema_version':migrated['schema_version']}
         print(json.dumps(result,indent=2,ensure_ascii=False));return 0
     except (transactions.TransactionError,transactions.files.FileError):print('NEONFORGE: checked package state could not be accessed',file=sys.stderr);return 1
     except (ForgeError,OSError) as e:print('NEONFORGE: '+str(e),file=sys.stderr);return 1

@@ -36,7 +36,7 @@ Package changes use persisted before/after images, a format-2 journal and termin
 python tools/forge.py migrate-settings data/settings/com.example.mymod/preferences.json --from-version 1 --to-version 2 --renames '{"old_name":"new_name"}' --defaults '{"enabled":true}'
 ```
 
-Run with the relevant host/game closed. The tool checks `schema_version`, rejects destination collisions and preserves unknown user fields. It writes through a temporary file and replaces only after successful validation. It does not coordinate a live settings writer.
+Run with the relevant host/game closed. The tool checks `schema_version`, rejects destination collisions and preserves unknown fields. [Recoverable settings migration](settings-migrations.md) persists before/after images and recovers interrupted work before the next migration. Use `recover-settings --root <settings-directory>` explicitly when needed. It does not coordinate a live settings writer. [Local release qualification](local-releases.md) builds and verifies new candidate directories without uploading them.
 
 ## Exact-build doctor
 

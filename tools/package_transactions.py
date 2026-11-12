@@ -150,7 +150,10 @@ class Manager:
             raise TransactionError('checked package filesystem operation failed') from error
 
     def _path(self, name):
-        return files.absolute(self.root / _relative(name))
+        return files.absolute(self.root / self._relative(name))
+
+    def _relative(self, name):
+        return _relative(name)
 
     def _terminal(self, tx, journal_hash, outcome):
         done = {'format':1, 'kind':'neonforge.package-terminal','store':self.store,
@@ -283,7 +286,7 @@ class Manager:
         total=0
         # Before images are rechecked by an exclusive-delete read handle at mutation.
         for target in targets:
-            name=_relative(target.relative_to(self.root).as_posix())
+            name=self._relative(target.relative_to(self.root).as_posix())
             current=self._read(target)
             if _digest(current)!=expected[target]: raise TransactionError('target changed after ownership planning')
             after=writes.get(target)
