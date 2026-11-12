@@ -21,6 +21,24 @@ spec.loader.exec_module(package_sdk)
 
 
 class DistributionTests(unittest.TestCase):
+    def test_extracted_sdk_adapter_identity_policy(self):
+        result=package_sdk.build_distributions(SOURCE,BUILD,self.root/'dist')
+        with zipfile.ZipFile(self.root/'dist'/result['sdk']['name']) as archive:archive.extractall(self.root/'policy-sdk')
+        sdk=next((self.root/'policy-sdk').iterdir())
+        metadata=self.root/'synthetic-metadata.bin';metadata.write_bytes(b'original offline fixture metadata')
+        baseline=json.loads((sdk/'adapters/steam-2.5-26161058.json').read_text())
+        baseline['executable_sha256']=hashlib.sha256((sdk/'runtime/nf_window_host.exe').read_bytes()).hexdigest()
+        baseline['address_metadata_sha256']=hashlib.sha256(metadata.read_bytes()).hexdigest()
+        path=self.root/'synthetic-baseline.json';path.write_text(json.dumps(baseline))
+        run=subprocess.run([sys.executable,'-O',str(sdk/'tools/adapter_policy.py'),str(path),'--image',str(sdk/'runtime/nf_window_host.exe'),'--metadata',str(metadata)],capture_output=True,timeout=30)
+        self.assertEqual(run.returncode,0,run.stderr)
+        report=json.loads(run.stdout)
+        self.assertEqual(report['status'],'identity_match')
+        self.assertFalse(report['activation_authorized'])
+        self.assertFalse(report['engine_adapter_ready'])
+        self.assertFalse(report['game_tested'])
+        self.assertTrue((sdk/'schemas/adapter-baseline.schema.json').is_file())
+
     def test_extracted_sdk_window_bridge(self):
         result=package_sdk.build_distributions(SOURCE,BUILD,self.root/'dist')
         with zipfile.ZipFile(self.root/'dist'/result['sdk']['name']) as archive:archive.extractall(self.root/'window-sdk')

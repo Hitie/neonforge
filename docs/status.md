@@ -1,6 +1,6 @@
 # Capability and evidence status
 
-Development SDK 0.1.22. The full project remains unfinished.
+Development SDK 0.1.23. The full project remains unfinished.
 
 | Area | Current state |
 | --- | --- |
@@ -20,6 +20,7 @@ Development SDK 0.1.22. The full project remains unfinished.
 | Native/Lua/data/resource/compiler/console starters and support summaries | Implemented offline; generated projects exercised from extracted SDK packages; see [authoring](authoring.md) and [support reports](support-reports.md) |
 | Standalone phase and process-cycle profiling | Opt-in host phases and verified fresh/reused-data original SDK workloads; see [host profiling](host-profiling.md) |
 | Exact-build/PE/address diagnostics | Read-only identity/metadata tooling; no validated engine call map |
+| Adapter baseline refusal policy | Strict offline hash comparison with pinned inputs and bounded reports; matching hashes never authorize activation; see [adapter policy](adapter-policy.md) |
 | Windows WINMM export probe | System-library experiment; no game bootstrap qualification |
 | Original offline bootstrap and callback-slot surrogate | Implemented and tested outside the game; see [bootstrap harness](bootstrap-harness.md) |
 | Original thread-directed Windows DLL bridge | Actual cross-process fixture, identity refusals, owner-thread work, repeat sessions and cleanup; see [window bridge](window-bridge.md). Game attachment remains disabled |

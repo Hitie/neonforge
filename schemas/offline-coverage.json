@@ -184,16 +184,19 @@
           "tools/game_audit.py",
           "src/window_bootstrap.cpp",
           "src/window_file_identity.hpp",
-          "tools/window_identity.py"
+          "tools/window_identity.py",
+          "tools/adapter_policy.py"
         ],
         "tests": [
           "game_audit_behavior",
           "window_bridge_behavior",
-          "window_identity_behavior"
+          "window_identity_behavior",
+          "adapter_policy_behavior"
         ],
         "docs": [
           "docs/design/offline-readiness.md",
-          "docs/window-bridge.md"
+          "docs/window-bridge.md",
+          "docs/adapter-policy.md"
         ]
       },
       "integration": {
@@ -2105,7 +2108,8 @@
           "src/window_bootstrap.cpp",
           "src/window_file_identity.hpp",
           "tools/window_control.py",
-          "tools/window_identity.py"
+          "tools/window_identity.py",
+          "tools/adapter_policy.py"
         ],
         "tests": [
           "model_qualification",
@@ -2116,13 +2120,15 @@
           "startup_benchmark_behavior",
           "window_bridge_behavior",
           "window_controller_behavior",
-          "window_identity_behavior"
+          "window_identity_behavior",
+          "adapter_policy_behavior"
         ],
         "docs": [
           "docs/offline-qualification.md",
           "docs/performance.md",
           "docs/host-profiling.md",
-          "docs/window-bridge.md"
+          "docs/window-bridge.md",
+          "docs/adapter-policy.md"
         ]
       },
       "integration": {

@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.23 development SDK
+
+- Add strict read-only comparison of identity baselines against selected offline executable/metadata files.
+- Reject duplicate/unknown fields, malformed bounds and self-declared readiness before inspecting input images.
+- Keep activation disabled and list unverified runtime requirements even when hashes match.
+- Ship the baseline schema and bounded path-free diagnostic reports.
+
 ## 0.1.22 development SDK
 
 - Bind fixture controllers to pinned process/thread creation identities and host/Core file hashes.
