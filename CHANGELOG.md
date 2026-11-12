@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.21 development SDK
+
+- Add an attachment controller that retains ownership across timeouts, malformed replies and incomplete cleanup.
+- Bound wake retries to the same pending request and reject overlapping commands.
+- Verify zero Core resources and a window-thread barrier before releasing control handles.
+- Exercise the controller through the shipped original-process smoke runner and repeated same-host cycles.
+
 ## 0.1.20 development SDK
 
 - Add an original thread-directed Windows DLL bridge and a smoke runner restricted to its own hidden-window fixture.

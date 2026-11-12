@@ -13,12 +13,14 @@
           "src/bootstrap.cpp",
           "include/neonforge/bootstrap.h",
           "src/window_bootstrap.cpp",
-          "src/window_file_identity.hpp"
+          "src/window_file_identity.hpp",
+          "tools/window_control.py"
         ],
         "tests": [
           "bootstrap_behavior",
           "bootstrap_example",
-          "window_bridge_behavior"
+          "window_bridge_behavior",
+          "window_controller_behavior"
         ],
         "docs": [
           "docs/bootstrap-harness.md",
@@ -2097,7 +2099,8 @@
           "src/host.cpp",
           "tools/startup_benchmark.py",
           "src/window_bootstrap.cpp",
-          "src/window_file_identity.hpp"
+          "src/window_file_identity.hpp",
+          "tools/window_control.py"
         ],
         "tests": [
           "model_qualification",
@@ -2106,7 +2109,8 @@
           "script_benchmark_behavior",
           "host_profile_behavior",
           "startup_benchmark_behavior",
-          "window_bridge_behavior"
+          "window_bridge_behavior",
+          "window_controller_behavior"
         ],
         "docs": [
           "docs/offline-qualification.md",

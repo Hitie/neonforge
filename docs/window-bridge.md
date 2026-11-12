@@ -26,6 +26,12 @@ A successful stop closes and releases the context, checks ordinary and typed res
 
 The bridge DLL is deliberately pinned until process termination because hook callbacks can still be executing after hook removal. Core can unload after verified cleanup; the bridge itself remains mapped until the fixture exits. The report distinguishes these states. A terminal command includes a bounded window-thread barrier before the controller reuses the mapping.
 
+The shipped runner uses `tools/window_control.py` to own each attachment request stream. A timeout retains the pending sequence and control resources. `retry_pending()` can post the same wake at most three times; it does not create another request or repeat a completed operation. Overlapping commands are refused. A malformed/torn snapshot, unknown process status, wrong owner thread or unexpected work count blocks normal work until cleanup is resolved.
+
+Stop acknowledgment must report zero Core resources and pass a bounded `WM_NULL` window-thread barrier. A partially completed parent-side release retries from that verified state without reading unmapped control memory or sending another runtime command. Target process exit permits controller-handle release but does not count as verified Core destruction. The controller's transport interface has no process-termination method. The smoke harness separately owns and closes only the fixture it created.
+
+Each requested cycle starts a new controller on the same fixture process. The previous mapping and hook are released first, and executable/window/thread ownership is checked again before the next attachment. The smoke report fields and native ABI remain unchanged.
+
 ## Qualification boundary
 
 Source tests exercise owner-thread work, malformed/truncated mappings, changed image/Core hashes, wrong paths and controller identity, nonterminated paths, stale cookies/sequences, mapping release, ordinary message delivery, repeated sessions, incompatible APIs, failed context creation, cleanup retry and controller loss. A separate identity fixture accepts an original image larger than the game executable and refuses hard links, invalid images and oversized files. Extracted SDK checks run the shipped smoke command again.

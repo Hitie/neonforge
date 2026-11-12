@@ -11,6 +11,7 @@ import argparse
 import sys
 import tempfile
 import time
+from window_control import ControlError, Session
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / 'runtime' if (ROOT / 'runtime').is_dir() else ROOT / 'build/Release'
@@ -152,15 +153,21 @@ class Fixture:
             info = json.loads(ready.read_text())
             validate_target(info, self.child, self.build)
             self.info = info
-            self.open_mapping()
-            self.dll = c.WinDLL(str(self.build / 'NeonForge.Window.dll'), use_last_error=True)
-            self.message = u.RegisterWindowMessageW('NeonForge.WindowBridge.v2')
-            self.hook = u.SetWindowsHookExW(3, c.cast(self.dll.nf_window_hook, c.c_void_p), self.dll._handle, self.info['tid'])
-            require(self.hook, c.get_last_error())
+            self.attach_control()
             return self
         except BaseException:
             self.__exit__(*sys.exc_info())
             raise
+    def attach_control(self):
+        require(not self.mapping and not self.hook, 'existing control must be released')
+        validate_target(self.info, self.child, self.build)
+        self.open_mapping()
+        if self.dll is None:
+            self.dll = c.WinDLL(str(self.build / 'NeonForge.Window.dll'), use_last_error=True)
+        self.message = u.RegisterWindowMessageW('NeonForge.WindowBridge.v2')
+        require(self.message, 'control message unavailable')
+        self.hook = u.SetWindowsHookExW(3, c.cast(self.dll.nf_window_hook, c.c_void_p), self.dll._handle, self.info['tid'])
+        require(self.hook, c.get_last_error())
     def open_mapping(self, length=None):
         security = descriptor()
         attributes = SecurityAttributes(c.sizeof(SecurityAttributes), security, False)
@@ -186,10 +193,13 @@ class Fixture:
         cfg.image_hash[:] = image_digest(self.build / 'nf_window_host.exe')
         cfg.core_hash[:] = image_digest(self.build / 'NeonForge.Core.dll')
     def close_mapping(self):
+        if self.view:
+            require(k.UnmapViewOfFile(self.view), 'window bridge check failed')
+            self.view = 0
         self.control = None
-        if self.view: require(k.UnmapViewOfFile(self.view), 'window bridge check failed')
-        if self.mapping: require(k.CloseHandle(self.mapping), 'window bridge check failed')
-        self.view = self.mapping = 0
+        if self.mapping:
+            require(k.CloseHandle(self.mapping), 'window bridge check failed')
+            self.mapping = 0
     def request(self, command, *, cookie=None, sequence=None, wait=True):
         ctl = self.control
         require(not ctl.pending, 'single pending command contract')
@@ -237,22 +247,73 @@ class Fixture:
 prototype(u, 'SendMessageTimeoutW', c.c_ssize_t, w.HWND, w.UINT, c.c_size_t, c.c_ssize_t,
           w.UINT, w.UINT, c.POINTER(c.c_size_t))
 
+class FixtureTransport:
+    def __init__(self, fixture):
+        require(fixture.mapping and fixture.hook and fixture.control is not None, 'fixture control unavailable')
+        self.fixture, self.released, self.last = fixture, False, None
+    def exited(self):
+        return self.fixture.child.poll() is not None
+    def send(self, command):
+        require(not self.released and command in (1, 2, 3), 'control command unavailable')
+        self.fixture.request(command, wait=False)
+        return self.fixture.control.request_id
+    def wake(self, sequence):
+        require(not self.released, 'control already released')
+        ctl = self.fixture.control
+        require(sequence == ctl.request_id, 'wake sequence differs')
+        return bool(u.PostThreadMessageW(self.fixture.info['tid'], self.fixture.message,
+                                        ctl.config.cookie, sequence))
+    def read(self):
+        require(not self.released, 'control already released')
+        ctl = self.fixture.control
+        before = (ctl.pending, ctl.completed_id)
+        data = {name: getattr(ctl, name) for name in ('pending', 'completed_id', 'state', 'error',
+                'core_loaded', 'runtime_alive', 'owned', 'owner_tid', 'callbacks', 'answer')}
+        if before != (ctl.pending, ctl.completed_id) or before != (data['pending'], data['completed_id']):
+            return None
+        self.last = dict(data, bootstrap_resident=ctl.bootstrap_resident,
+                         core_version=f'{ctl.core_major}.{ctl.core_minor}.{ctl.core_patch}')
+        return data
+    def barrier(self):
+        value = c.c_size_t()
+        return bool(u.SendMessageTimeoutW(self.fixture.info['window'], 0, 0, 0, 3, 1000, c.byref(value)))
+    def release(self, process_exited=False):
+        if self.released: return
+        if not process_exited:
+            require(self.last is not None and self.last['state'] in (-1, 3, 4) and
+                    not any(self.last[key] for key in ('core_loaded', 'runtime_alive', 'owned')),
+                    'Core cleanup not confirmed')
+        if self.fixture.hook:
+            unhooked = u.UnhookWindowsHookEx(self.fixture.hook)
+            require(unhooked or process_exited, 'hook release failed')
+            self.fixture.hook = 0
+        self.fixture.close_mapping()
+        self.released = True
+
+def _await(session, expected):
+    def ready():
+        state = session.poll()['state']
+        require(state == expected or state not in ('retained', 'closed', 'exited'), 'controller could not finish')
+        return state == expected
+    wait_for(ready)
+
 def run(runtime, cycles=3):
     require(type(cycles) is int and 1 <= cycles <= 100, 'cycles must be between 1 and 100')
     with Fixture(runtime=runtime) as fixture:
-        for _ in range(cycles):
-            fixture.request(1)
-            ctl = fixture.control
-            require((ctl.state, ctl.error, ctl.answer) == (1, 0, 42), 'Core start failed')
-            require(ctl.owner_tid == fixture.info['tid'], 'wrong callback thread')
-            for _ in range(8): fixture.request(2)
-            require(ctl.callbacks == 8, 'callback work differs')
-            fixture.request(3)
-            fixture.stopped()
-            require(ctl.bootstrap_resident == 1, 'bootstrap residency differs')
+        for cycle in range(cycles):
+            if cycle: fixture.attach_control()
+            transport = FixtureTransport(fixture)
+            session = Session(transport, fixture.info['tid'])
+            session.start(); _await(session, 'active')
+            for _ in range(8):
+                session.work(); _await(session, 'active')
+            session.stop(); _await(session, 'closed')
+            require(session.cleanup_verified and session.callbacks == 8, 'controller cleanup/work differs')
+            last = transport.last
+            require(last['bootstrap_resident'] == 1, 'bootstrap residency differs')
         return {'format': 1, 'kind': 'window-message-smoke', 'cycles': cycles,
-                'same_owner_thread': True, 'core_version': f'{ctl.core_major}.{ctl.core_minor}.{ctl.core_patch}',
-                'answer': ctl.answer, 'callbacks_per_cycle': ctl.callbacks,
+                'same_owner_thread': True, 'core_version': last['core_version'],
+                'answer': last['answer'], 'callbacks_per_cycle': session.callbacks,
                 'core_cleanup_verified': True, 'bootstrap_resident_until_exit': True,
                 'game_tested': False}
 
@@ -264,7 +325,7 @@ def main():
     try:
         print(json.dumps(run(args.runtime, args.cycles), sort_keys=True))
         return 0
-    except (SmokeError, OSError, ValueError, subprocess.SubprocessError):
+    except (SmokeError, ControlError, OSError, ValueError, subprocess.SubprocessError):
         print('NEONFORGE: window smoke failed; no external process was targeted.', file=sys.stderr)
         return 1
 
