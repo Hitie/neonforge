@@ -1,6 +1,6 @@
 # Original package and developer tools
 
-`tools/forge.py` uses Python's standard library. The runtime itself does not use Python. Packages may declare native DLL or Lua entries; the project generator currently produces native starter projects. Validating a manifest does not guarantee its executable code is safe or implements its claims.
+`tools/forge.py` uses Python's standard library. The runtime itself does not use Python. Packages may declare native DLL or Lua entries; the [project generator](authoring.md) supplies six original authoring routes. Validating a manifest does not guarantee its executable code is safe or implements its claims. The separate [support summary](support-reports.md) omits paths, logs and environment data.
 
 ## Full read-only inventory
 

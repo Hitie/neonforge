@@ -1,6 +1,6 @@
 # Capability and evidence status
 
-Development SDK 0.1.13. The full project remains unfinished.
+Development SDK 0.1.14. The full project remains unfinished.
 
 | Area | Current state |
 | --- | --- |
@@ -13,6 +13,7 @@ Development SDK 0.1.13. The full project remains unfinished.
 | Indexed events, direct task cancellation and real-DLL benchmarks | Implemented and tested outside the game; see performance.md |
 | Package receipts, preservation, named profiles and interruption recovery | Implemented and tested on offline Windows fixtures, including process-kill/recovery tests; power-loss and game deployment qualification pending; see [package profiles](package-profiles.md) |
 | Settings migration and project generation | Implemented developer tools, tested outside the game |
+| Native/Lua/data/resource/compiler/console starters and support summaries | Implemented offline; generated projects exercised from extracted SDK packages; see [authoring](authoring.md) and [support reports](support-reports.md) |
 | Exact-build/PE/address diagnostics | Read-only identity/metadata tooling; no validated engine call map |
 | Windows WINMM export probe | System-library experiment; no game bootstrap qualification |
 | Original offline bootstrap and callback-slot surrogate | Implemented and tested outside the game; see [bootstrap harness](bootstrap-harness.md) |

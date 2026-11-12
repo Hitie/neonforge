@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "projects": [
+    {"kind": "native", "id": "example.original.native", "name": "Original native plugin"},
+    {"kind": "lua", "id": "example.original.lua", "name": "Original Lua module"},
+    {"kind": "data", "id": "example.original.data", "name": "Original typed data"},
+    {"kind": "resources", "id": "example.original.resources", "name": "Original resource catalog"},
+    {"kind": "compiler", "id": "example.original.compiler", "name": "Original compiler workspace"},
+    {"kind": "console", "id": "example.original.console", "name": "Original console controls"}
+  ]
+}

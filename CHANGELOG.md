@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.14 development SDK
+
+- Original starters for native, Lua, data, resource, compiler and console projects with checked directory publication.
+- Explicit support reports containing known SDK artifact checksums and selected standalone counters without paths, logs or environment details.
+- SDK build metadata, extracted-project acceptance checks and authoring/adaptation guides.
+
 ## 0.1.13 development SDK
 
 - Named offline package profiles with explicit selection and receipt-owned updates/uninstall.

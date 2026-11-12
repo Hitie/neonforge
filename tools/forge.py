@@ -13,6 +13,7 @@ import tempfile
 import zlib
 import zipfile
 import package_transactions as transactions
+import authoring
 
 class ForgeError(RuntimeError):
     pass
@@ -296,23 +297,9 @@ def migrate_settings(file,from_version,to_version,renames,defaults):
     for key,value in defaults.items():result.setdefault(key,value)
     result['schema_version']=to_version;_atomic(file,_encode(result));return result
 
-def scaffold(destination,mod_id,name):
-    if not ID.fullmatch(mod_id) or len(mod_id)>128:raise ForgeError('invalid mod ID')
-    destination=_no_links(destination)
-    if destination.exists():raise ForgeError('project destination already exists')
-    if not name or len(name.encode('utf-8'))>256:raise ForgeError('invalid display name')
-    manifest={'id':mod_id,'name':name,'version':'0.1.0','api':1,'entry':'plugin.dll','capabilities':[{'name':'nf.core','version':1,'required':True}]}
-    destination.mkdir(parents=True);(destination/'src').mkdir()
-    (destination/'manifest.json').write_bytes(_encode(manifest))
-    code='''#include <neonforge/api.h>
-#include <string.h>
-static nf_str text(const char*s){nf_str v={s,strlen(s)};return v;}
-__declspec(dllexport) nf_status NF_CALL nf_plugin_query(nf_plugin_info*out){if(!out||out->struct_size!=sizeof(*out))return NF_E_ABI;out->abi_version=1;out->id=text("MOD_ID");out->version_major=0;out->version_minor=1;out->version_patch=0;return NF_OK;}
-__declspec(dllexport) nf_status NF_CALL nf_plugin_start(const nf_api*a,nf_runtime*r,nf_context c,nf_plugin_lifecycle*out){if(!a||a->struct_size!=sizeof(*a)||a->abi_version!=1||!out||out->struct_size!=sizeof(*out))return NF_E_ABI;return a->log(r,c,1,text("Original NEONFORGE plugin started"));}
-'''.replace('MOD_ID',mod_id)
-    (destination/'src/plugin.c').write_text(code,encoding='utf-8')
-    (destination/'CMakeLists.txt').write_text('cmake_minimum_required(VERSION 3.25)\nproject(NeonForgeMod LANGUAGES C)\nif(NOT NEONFORGE_SDK)\n message(FATAL_ERROR "Set NEONFORGE_SDK to the extracted SDK directory")\nendif()\nadd_library(plugin SHARED src/plugin.c)\ntarget_include_directories(plugin PRIVATE "${NEONFORGE_SDK}/include")\nset_target_properties(plugin PROPERTIES PREFIX "")\n',encoding='utf-8')
-    return {'id':mod_id,'directory':str(destination),'authoring_route':'native C ABI; engine services unavailable'}
+def scaffold(destination,mod_id,name,kind='native'):
+    try:return authoring.scaffold(destination,mod_id,name,kind)
+    except authoring.AuthoringError as error:raise ForgeError(str(error)) from error
 
 def resolve_candidate(sections,entries,primary_hash,secondary_hash=None):
     if not isinstance(entries,list) or not all(isinstance(e,dict) for e in entries):raise ForgeError('invalid address entries')
@@ -374,7 +361,7 @@ def main():
     for command in ('recover','profiles','profile-create','profile-select'):
         p=sub.add_parser(command);p.add_argument('--root',type=Path,required=True)
         if command in ('profile-create','profile-select'):p.add_argument('profile')
-    p=sub.add_parser('new');p.add_argument('directory',type=Path);p.add_argument('--id',required=True);p.add_argument('--name',required=True)
+    p=sub.add_parser('new');p.add_argument('directory',type=Path);p.add_argument('--id',required=True);p.add_argument('--name',required=True);p.add_argument('--kind',choices=authoring.KINDS,default='native')
     p=sub.add_parser('doctor');p.add_argument('game_root',type=Path);p.add_argument('--baseline',type=Path,default=Path(__file__).resolve().parents[1]/'adapters/steam-2.5-26161058.json')
     p=sub.add_parser('migrate-settings');p.add_argument('file',type=Path);p.add_argument('--from-version',type=int,required=True);p.add_argument('--to-version',type=int,required=True);p.add_argument('--renames',default='{}');p.add_argument('--defaults',default='{}')
     args=parser.parse_args()
@@ -386,7 +373,7 @@ def main():
         elif args.command=='profiles':result=profile_list(args.root)
         elif args.command=='profile-create':result=profile_create(args.root,args.profile)
         elif args.command=='profile-select':result=profile_select(args.root,args.profile)
-        elif args.command=='new':result=scaffold(args.directory,args.id,args.name)
+        elif args.command=='new':result=scaffold(args.directory,args.id,args.name,args.kind)
         elif args.command=='doctor':result=doctor(args.game_root,args.baseline)
         else:result=migrate_settings(args.file,args.from_version,args.to_version,_json(args.renames),_json(args.defaults))
         print(json.dumps(result,indent=2,ensure_ascii=False));return 0

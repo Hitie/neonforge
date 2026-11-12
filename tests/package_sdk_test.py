@@ -21,6 +21,54 @@ spec.loader.exec_module(package_sdk)
 
 
 class DistributionTests(unittest.TestCase):
+    def test_extracted_sdk_generated_authoring_routes(self):
+        result=package_sdk.build_distributions(SOURCE,BUILD,self.root/'dist')
+        with zipfile.ZipFile(self.root/'dist'/result['sdk']['name']) as archive:archive.extractall(self.root/'authoring-sdk')
+        sdk=next((self.root/'authoring-sdk').iterdir())
+        def run(command,**kwargs):
+            result=subprocess.run(list(map(str,command)),capture_output=True,timeout=90,**kwargs)
+            self.assertEqual(result.returncode,0,result.stderr.decode(errors='replace'))
+            return result
+        for kind in ('lua','data','resources','compiler','console'):
+            project=self.root/('generated-'+kind)
+            identifier='example.'+'x'*110 if kind=='console' else 'example.generated.'+kind
+            name='界'*80 if kind=='console' else 'Original authoring example'
+            run([sys.executable,sdk/'tools/forge.py','new',project,'--kind',kind,'--id',identifier,'--name',name])
+            if kind=='lua':
+                mods=self.root/'lua-mods';mods.mkdir();shutil.move(str(project),str(mods/'original'))
+                data=self.root/'lua-data'
+                report=json.loads(run([sdk/'runtime/neonforge.exe','run',mods,data,'--ticks','3']).stdout)
+                self.assertEqual(report['started'],1)
+                self.assertEqual(json.loads((data/'settings/example.generated.lua/result.json').read_bytes())['answer'],42)
+            elif kind=='data':
+                report=json.loads(run([sdk/'runtime/nf_data.exe','checkpoint',project/'data.json']).stdout)
+                self.assertEqual(report['state']['records']['Examples.Generated']['fields']['answer']['value'],'42')
+                self.assertFalse(report['state']['game_tested'])
+            elif kind=='resources':
+                report=json.loads(run([sdk/'runtime/nf_resources.exe','plan',project/'resources.json']).stdout)
+                self.assertEqual(report['resources']['original/generated.nf']['fields']['label']['value'],'Original authoring example')
+            elif kind=='compiler':
+                artifact=self.root/'generated.nfc'
+                run([sys.executable,sdk/'tools/compiler_workspace.py','build',project/'workspace.json',self.root/'cache','--output',artifact])
+                self.assertTrue(json.loads(run([sdk/'runtime/nf_compiler.exe','verify',artifact]).stdout)['valid'])
+            else:self.assertTrue(json.loads(run([sdk/'runtime/nf_console.exe','check',project/'console.json']).stdout)['valid'])
+
+    def test_extracted_sdk_support_projection_uses_actual_host_report(self):
+        result=package_sdk.build_distributions(SOURCE,BUILD,self.root/'dist')
+        with zipfile.ZipFile(self.root/'dist'/result['sdk']['name']) as archive:archive.extractall(self.root/'support-sdk')
+        sdk=next((self.root/'support-sdk').iterdir())
+        host=subprocess.run([str(sdk/'runtime/neonforge.exe'),'run',str(sdk/'examples/mods'),str(self.root/'support-data')],capture_output=True,timeout=30)
+        self.assertEqual(host.returncode,0,host.stderr)
+        runtime=self.root/'runtime.json';runtime.write_bytes(host.stdout)
+        run=subprocess.run([sys.executable,str(sdk/'tools/support_report.py'),str(sdk),'--runtime-report',str(runtime)],capture_output=True,timeout=30)
+        self.assertEqual(run.returncode,0,run.stderr)
+        report=json.loads(run.stdout)
+        self.assertEqual(report['sdk_integrity']['status'],'match')
+        self.assertTrue(report['runtime']['matches_sdk_version'])
+        self.assertEqual(report['runtime']['counts']['started'],'2')
+        self.assertNotIn(str(self.root).encode(),run.stdout)
+        self.assertNotIn(b'load_order',run.stdout)
+
     def test_extracted_package_profiles_and_recovery_tools(self):
         result = package_sdk.build_distributions(SOURCE, BUILD, self.root / 'dist')
         with zipfile.ZipFile(self.root / 'dist' / result['sdk']['name']) as archive:
@@ -388,6 +436,7 @@ class DistributionTests(unittest.TestCase):
         run = subprocess.run([str(sdk / 'runtime/neonforge.exe'), 'run', str(mods), str(self.root / 'generated-data')], capture_output=True, text=True, encoding='utf-8', timeout=30)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         self.assertEqual(json.loads(run.stdout)['started'], 1)
+        self.assertEqual(json.loads((self.root/'generated-data/settings/com.test.generated/result.json').read_bytes())['answer'],42)
 
     def test_source_directory_junction_cannot_export_external_sentinel(self):
         source = self.root / 'source'

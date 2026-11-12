@@ -7,7 +7,7 @@ import struct
 import zipfile
 from pathlib import Path
 
-VERSION = '0.1.13-dev.1'
+VERSION = '0.1.14-dev.1'
 ROOT_FILES = {'.gitattributes', '.clang-format', '.gitignore', 'CMakeLists.txt', 'build.ps1', 'README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'CONTRIBUTING.md', 'SECURITY.md', '.github/CODEOWNERS', 'benchmarks/results/baseline.json', 'benchmarks/results/candidate.json'}
 DIRECTORIES = {
     'src': {'.cpp', '.hpp', '.h'},
@@ -149,6 +149,7 @@ def build_distributions(source, build, output):
     except (KeyError, ValueError, TypeError) as error:
         raise PackageError('Pinned dependency export verification failed: ' + str(error)) from error
     sdk = {
+        'SDK-INFO.json': (json.dumps({'format':1,'product':'NEONFORGE Core','version':VERSION,'abi':1,'engine_adapter_ready':False,'game_tested':False},sort_keys=True,indent=2)+'\n').encode(),
         'runtime/neonforge.exe': binaries['neonforge.exe'],
         'runtime/NeonForge.Core.dll': binaries['NeonForge.Core.dll'],
         'runtime/NeonForge.Bootstrap.dll': binaries['NeonForge.Bootstrap.dll'],
@@ -175,9 +176,9 @@ def build_distributions(source, build, output):
     for name, data in original.items():
         if name.startswith('include/'):
             sdk[name] = data
-        elif name.startswith(('examples/native/', 'examples/scripts/', 'examples/data/', 'examples/resources/', 'examples/compiler/', 'examples/console/')):
+        elif name.startswith(('examples/native/', 'examples/scripts/', 'examples/data/', 'examples/resources/', 'examples/compiler/', 'examples/console/', 'examples/authoring/')):
             sdk[name] = data
-        elif name.startswith(('docs/', 'schemas/', 'adapters/', 'benchmarks/results/')) or name in {'tools/forge.py', 'tools/package_transactions.py', 'tools/benchmark.py', 'tools/game_audit.py', 'tools/data_store.py', 'tools/windows_files.py', 'tools/compiler_cache.py', 'tools/compiler_workspace.py'}:
+        elif name.startswith(('docs/', 'schemas/', 'adapters/', 'benchmarks/results/')) or name in {'tools/forge.py', 'tools/authoring.py', 'tools/support_report.py', 'tools/package_transactions.py', 'tools/benchmark.py', 'tools/game_audit.py', 'tools/data_store.py', 'tools/windows_files.py', 'tools/compiler_cache.py', 'tools/compiler_workspace.py'}:
             sdk[name] = data
     sdk['README.md'] = f'''# NEONFORGE Core {VERSION} — standalone SDK
 
@@ -196,6 +197,8 @@ Run runtime/nf_bootstrap_harness.exe for the original offline surrogate and call
 Use runtime/nf_console.exe check examples/console/original-workbench.json to validate settings and bindings. Run-Workbench.cmd opens a self-contained offline UI preview with a rebindable Backslash menu key and a downloadable native command queue. See docs/developer-console.md. Edits remain local; no game connection or automatic persistence is enabled.
 
 Use python tools/forge.py profiles --root <existing-offline-directory> to inspect package profiles. Named profiles, receipt-owned updates and automatic process-interruption recovery are described in docs/package-profiles.md. These are offline package tools; profile selection does not install a game bootstrap or launch a game.
+
+Generate original native, Lua, data, resources, compiler or console projects with python tools/forge.py new <directory> --kind <kind> --id example.original --name "Original project". See docs/authoring.md for route commands and adaptation guidance. Use python tools/support_report.py . for a local support summary of known SDK artifacts; --runtime-report accepts an explicitly saved standalone-host report. It omits paths, logs, settings and environment details. See docs/support-reports.md.
 
 Run-Lua-Demo.cmd loads the original Lua provider/consumer packages, resolves typed calls and saves their result under data/lua-demo/. See docs/scripting.md. The host embeds pinned Lua 5.5.1; its MIT license and attribution are included.
 
