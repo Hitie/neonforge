@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NEONFORGE offline symbol contract",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "scope", "image_sha256", "image_kind", "symbols", "activation_authorized", "engine_adapter_ready", "game_tested"],
+  "properties": {
+    "format": {"type": "integer", "const": 1},
+    "scope": {"const": "offline-symbol-contract"},
+    "image_sha256": {"$ref": "#/$defs/sha256"},
+    "image_kind": {"enum": ["exe", "dll"]},
+    "activation_authorized": {"type": "boolean", "const": false},
+    "engine_adapter_ready": {"type": "boolean", "const": false},
+    "game_tested": {"type": "boolean", "const": false},
+    "symbols": {
+      "type": "array", "minItems": 1, "maxItems": 256,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "lookup", "expected_rva", "length", "sha256", "region"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,95}$"},
+          "lookup": {
+            "oneOf": [
+              {"type": "object", "additionalProperties": false, "required": ["name"], "properties": {"name": {"type": "string", "pattern": "^[ -~]{1,512}$"}}},
+              {"type": "object", "additionalProperties": false, "required": ["ordinal"], "properties": {"ordinal": {"$ref": "#/$defs/uint32"}}},
+              {"type": "object", "additionalProperties": false, "required": ["rva"], "properties": {"rva": {"$ref": "#/$defs/rva"}}}
+            ]
+          },
+          "expected_rva": {"$ref": "#/$defs/rva"},
+          "length": {"type": "string", "pattern": "^[1-9][0-9]{0,4}$", "description": "Canonical positive decimal integer, at most 65536."},
+          "sha256": {"$ref": "#/$defs/sha256"},
+          "region": {"enum": ["code", "read_only_data", "writable_data"]}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "uint32": {"type": "string", "pattern": "^(0|[1-9][0-9]{0,9})$", "description": "Canonical unsigned decimal integer, at most 4294967295."},
+    "rva": {"type": "string", "pattern": "^[1-9][0-9]{0,9}$", "description": "Canonical positive uint32 RVA, at most 4294967295."}
+  },
+  "$comment": "Native validation also enforces 64 KiB UTF-8 input, 4096 JSON nodes, unique keys/IDs/selectors, canonical JSON token 1, numeric-string upper bounds and equal raw lookup/expected RVAs. Matches require the exact image hash/kind and every direct selector/span/hash. No match authorizes activation or proves a calling convention."
+}

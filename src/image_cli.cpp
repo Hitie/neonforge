@@ -1,3 +1,4 @@
+#include "image_contract.hpp"
 #include "image_file.hpp"
 #include "json.hpp"
 #include <iostream>
@@ -77,6 +78,18 @@ int run(int argc, wchar_t **argv)
     if (argc < 3)
         throw Error("image_arguments");
     auto command = std::wstring_view(argv[1]);
+    if (command == L"verify")
+    {
+        if (argc != 4)
+            throw Error("image_arguments");
+        const auto descriptor = read_file(argv[3], max_contract_size);
+        const auto contract = parse_contract(
+            std::string_view(reinterpret_cast<const char *>(descriptor.data()), descriptor.size()));
+        const auto bytes = read_file(argv[2]);
+        const auto report = verify_contract(contract, bytes);
+        std::cout << nf::to_json(report) << '\n';
+        return report.at("status").string() == "static_contract_match" ? 0 : 2;
+    }
     bool span = command == L"span", code = false;
     bool query = false, by_name = false;
     std::string name;

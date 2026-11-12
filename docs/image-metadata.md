@@ -13,6 +13,8 @@ In a source build, use `build/Release/nf_image.exe`. RVA, length and ordinal arg
 
 Reports contain the input SHA-256, byte counts, section permissions, RVAs and file offsets. Integer quantities are decimal strings. Reports omit input paths, section/export names, forwarded targets, PE timestamps, preferred image bases, account information and live addresses. Errors use fixed reason codes. Every report keeps `activation_authorized`, `engine_adapter_ready` and `game_tested` false.
 
+Use [`verify <offline-image> <contract.json>`](symbol-contracts.md) to require an exact image hash/kind and every selected export/RVA, permission and byte hash in one bounded offline contract. Verification reports use numeric entry indexes and omit supplied names, IDs and resolved locations. A full match remains static diagnostic evidence with activation disabled.
+
 ## Range rules
 
 Files are limited to 512 MiB and 96 sections. The parser checks DOS/PE headers, the AMD64/PE32+ executable flags, optional-header/directory bounds, alignment, section-table coverage and nonoverlapping raw/virtual ranges. It reads explicit little-endian fields with checked bounds, rather than casting input bytes into native structures. It validates the section/export subset, not every PE directory or the complete Windows loader contract.

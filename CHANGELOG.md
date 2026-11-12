@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.25 development SDK
+
+- Add strict offline symbol contracts with exact image identity, direct selectors and checked span hashes.
+- Require explicit code/data permissions and all declared entries; refuse forwarders, ambiguous selectors and readiness claims.
+- Keep verification reports free of supplied names, IDs and resolved locations, with activation disabled.
+- Ship a descriptor schema, placeholder template and native inspector command.
+
 ## 0.1.24 development SDK
 
 - Add an original C++20 PE32+/AMD64 metadata library with checked code/data/zero-fill spans.

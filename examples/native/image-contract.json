@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "scope": "offline-symbol-contract",
+  "image_kind": "dll",
+  "image_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "symbols": [
+    {
+      "id": "original.entry",
+      "lookup": {"name": "nf_get_api"},
+      "expected_rva": "4096",
+      "length": "16",
+      "region": "code",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ],
+  "activation_authorized": false,
+  "engine_adapter_ready": false,
+  "game_tested": false
+}

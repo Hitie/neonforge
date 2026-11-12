@@ -46,14 +46,15 @@ bool same_path(std::wstring_view a, std::wstring_view b)
     return CompareStringOrdinal(a.data(), static_cast<int>(a.size()), b.data(),
                                 static_cast<int>(b.size()), TRUE) == CSTR_EQUAL;
 }
-BY_HANDLE_FILE_INFORMATION state(HANDLE handle, const std::wstring &expected, bool directory)
+BY_HANDLE_FILE_INFORMATION state(HANDLE handle, const std::wstring &expected, bool directory,
+                                 uint64_t limit = max_file_size)
 {
     BY_HANDLE_FILE_INFORMATION info{};
     if (GetFileType(handle) != FILE_TYPE_DISK || !GetFileInformationByHandle(handle, &info) ||
         (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) ||
         bool(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != directory ||
         (!directory && (info.nNumberOfLinks != 1 || info.nFileSizeHigh || !info.nFileSizeLow ||
-                        info.nFileSizeLow > max_file_size)))
+                        info.nFileSizeLow > limit)))
         throw Error("image_file_identity");
     std::array<wchar_t, 1024> resolved{};
     auto size =
@@ -79,8 +80,10 @@ Handle open(const std::wstring &path, bool directory)
 }
 } // namespace
 
-std::vector<uint8_t> read_file(const std::wstring &input)
+std::vector<uint8_t> read_file(const std::wstring &input, uint64_t limit)
 {
+    if (!limit || limit > max_file_size)
+        throw Error("image_file_limit");
     if (input.empty() || input.size() > 240 || input.find(L'\0') != std::wstring::npos ||
         input.starts_with(L"\\\\") || input.starts_with(L"//"))
         throw Error("image_file_path");
@@ -119,7 +122,7 @@ std::vector<uint8_t> read_file(const std::wstring &input)
         (void)state(directories.back().get(), current.native(), true);
     }
     auto file = open(absolute, false);
-    const auto before = state(file.get(), absolute, false);
+    const auto before = state(file.get(), absolute, false, limit);
     std::vector<uint8_t> bytes(before.nFileSizeLow);
     size_t offset = 0;
     while (offset < bytes.size())
@@ -131,7 +134,7 @@ std::vector<uint8_t> read_file(const std::wstring &input)
             throw Error("image_file_read_changed");
         offset += count;
     }
-    const auto after = state(file.get(), absolute, false);
+    const auto after = state(file.get(), absolute, false, limit);
     if (before.dwVolumeSerialNumber != after.dwVolumeSerialNumber ||
         before.nFileIndexHigh != after.nFileIndexHigh ||
         before.nFileIndexLow != after.nFileIndexLow ||
@@ -140,7 +143,7 @@ std::vector<uint8_t> read_file(const std::wstring &input)
         throw Error("image_file_read_changed");
     return bytes;
 }
-std::string digest(const std::vector<uint8_t> &bytes)
+std::string digest(std::span<const uint8_t> bytes)
 {
     if (bytes.size() > max_file_size)
         throw Error("image_file_limit");

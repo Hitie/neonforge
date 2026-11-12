@@ -44,6 +44,8 @@ Runtime and package regression tests cover API truncation, JSON numeric/size pre
 
 ## Dependency requirements
 
+Offline [symbol-contract tests](symbol-contracts.md) build independent synthetic PE fixtures with known file offsets and byte values. They cover all-required matching, whole-image/kind/hash/RVA mismatches, direct exports, forwarded/absent entries, code/data permissions, zero-fill and schema/input/privacy refusals. Native tests also reject empty moved-from contract storage. Extracted SDK tests exercise the shipped checker and template against the original Core DLL without invoking exports.
+
 The [offline image helper](image-metadata.md) has native range/export mutation checks, checked-file CLI refusals and an extracted-SDK static consumer. Original Core export RVAs are compared against Windows loader results without calling the exports. The Release static library uses deterministic logical object paths; archive qualification still rejects embedded local source paths. This library is C++20/MSVC-specific and does not change the runtime C ABI.
 
 The original implementation uses the Windows API, C/C++ standard library and Python standard library. The host also embeds pinned Lua 5.5.1, built unmodified as C++ for exception unwinding; `tools/verify_dependencies.py` checks every vendored source/header hash. See [notices](../THIRD_PARTY_NOTICES.md). Windows/MSVC system components remain external requirements. No upstream mod framework code or headers are bundled. Later parser/decoder dependencies must also have pinned provenance and retained attribution before entering the distribution.

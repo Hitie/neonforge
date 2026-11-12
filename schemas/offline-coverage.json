@@ -179,7 +179,7 @@
       "title": "Build identification and validated address resolution",
       "offline": {
         "state": "research",
-        "scope": "Read-only build/PE/address evidence; no validated engine function signature map. Original-window image/Core hashes, x64 file identity and controller/window/thread refusals are tested separately; no engine addresses are enabled. Original native PE section/export spans and forwarder classification are checked on synthetic bytes and original SDK binaries only; static metadata never authorizes activation.",
+        "scope": "Read-only build/PE/address evidence; no validated engine function signature map. Original-window image/Core hashes, x64 file identity and controller/window/thread refusals are tested separately; no engine addresses are enabled. Original native PE section/export spans and forwarder classification are checked on synthetic bytes and original SDK binaries only; static metadata never authorizes activation. Strict offline symbol contracts bind exact image identity, direct selectors, declared permissions and selected byte hashes; every report remains nonactivating.",
         "sources": [
           "tools/game_audit.py",
           "src/window_bootstrap.cpp",
@@ -189,7 +189,9 @@
           "include/neonforge/image.hpp",
           "src/image_model.cpp",
           "src/image_cli.cpp",
-          "src/image_file.cpp"
+          "src/image_file.cpp",
+          "src/image_contract.hpp",
+          "src/image_contract.cpp"
         ],
         "tests": [
           "game_audit_behavior",
@@ -197,13 +199,16 @@
           "window_identity_behavior",
           "adapter_policy_behavior",
           "image_behavior",
-          "image_cli_behavior"
+          "image_cli_behavior",
+          "image_contract_behavior",
+          "symbol_contract_behavior"
         ],
         "docs": [
           "docs/design/offline-readiness.md",
           "docs/window-bridge.md",
           "docs/adapter-policy.md",
-          "docs/image-metadata.md"
+          "docs/image-metadata.md",
+          "docs/symbol-contracts.md"
         ]
       },
       "integration": {

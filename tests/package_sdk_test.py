@@ -21,6 +21,29 @@ spec.loader.exec_module(package_sdk)
 
 
 class DistributionTests(unittest.TestCase):
+    def test_extracted_sdk_symbol_contract(self):
+        result=package_sdk.build_distributions(SOURCE,BUILD,self.root/'dist')
+        with zipfile.ZipFile(self.root/'dist'/result['sdk']['name']) as archive:archive.extractall(self.root/'contract-sdk')
+        sdk=next((self.root/'contract-sdk').iterdir())
+        image=sdk/'runtime/NeonForge.Core.dll';tool=sdk/'tools/nf_image.exe'
+        run=subprocess.run([str(tool),'inspect',str(image),'--symbol','nf_get_api'],capture_output=True,timeout=20)
+        self.assertEqual(run.returncode,0,run.stdout+run.stderr)
+        found=json.loads(run.stdout);data=image.read_bytes();offset=int(found['span']['file_offset'])
+        contract=json.loads((sdk/'examples/native/image-contract.json').read_bytes())
+        contract['image_sha256']=hashlib.sha256(data).hexdigest()
+        contract['symbols'][0].update(expected_rva=found['rva'],length='1',sha256=hashlib.sha256(data[offset:offset+1]).hexdigest())
+        path=self.root/'contract.json';path.write_text(json.dumps(contract))
+        run=subprocess.run([str(tool),'verify',str(image),str(path)],capture_output=True,timeout=20)
+        self.assertEqual(run.returncode,0,run.stdout+run.stderr)
+        report=json.loads(run.stdout)
+        self.assertEqual(report['status'],'static_contract_match')
+        self.assertEqual(report['matched'],'1')
+        self.assertFalse(report['activation_authorized'])
+        self.assertFalse(report['engine_adapter_ready'])
+        self.assertFalse(report['game_tested'])
+        self.assertTrue((sdk/'schemas/image-contract.schema.json').is_file())
+        self.assertTrue((sdk/'docs/symbol-contracts.md').is_file())
+
     def test_extracted_sdk_image_tool_and_static_consumer(self):
         result=package_sdk.build_distributions(SOURCE,BUILD,self.root/'dist')
         with zipfile.ZipFile(self.root/'dist'/result['sdk']['name']) as archive:archive.extractall(self.root/'image-sdk')
