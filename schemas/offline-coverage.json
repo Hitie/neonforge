@@ -2021,22 +2021,27 @@
       "title": "Performance profiling and per-mod budgets",
       "offline": {
         "state": "partial",
-        "scope": "Standalone callback/Lua benchmarks and budgets; matched game-scene frame-time comparison pending.",
+        "scope": "Standalone callback/Lua benchmarks, budgets and verified host phase/process-cycle measurements; matched game-scene frame-time comparison pending.",
         "sources": [
           "tests/model_qualification.cpp",
           "tests/runtime_longevity.cpp",
           "benchmarks/runtime_benchmark.cpp",
-          "benchmarks/script_benchmark.cpp"
+          "benchmarks/script_benchmark.cpp",
+          "src/host.cpp",
+          "tools/startup_benchmark.py"
         ],
         "tests": [
           "model_qualification",
           "runtime_longevity",
           "benchmark_behavior",
-          "script_benchmark_behavior"
+          "script_benchmark_behavior",
+          "host_profile_behavior",
+          "startup_benchmark_behavior"
         ],
         "docs": [
           "docs/offline-qualification.md",
-          "docs/performance.md"
+          "docs/performance.md",
+          "docs/host-profiling.md"
         ]
       },
       "integration": {
@@ -2080,17 +2085,22 @@
           "tests/model_qualification.cpp",
           "tests/runtime_longevity.cpp",
           "benchmarks/runtime_benchmark.cpp",
-          "benchmarks/script_benchmark.cpp"
+          "benchmarks/script_benchmark.cpp",
+          "src/host.cpp",
+          "tools/startup_benchmark.py"
         ],
         "tests": [
           "model_qualification",
           "runtime_longevity",
           "benchmark_behavior",
-          "script_benchmark_behavior"
+          "script_benchmark_behavior",
+          "host_profile_behavior",
+          "startup_benchmark_behavior"
         ],
         "docs": [
           "docs/offline-qualification.md",
-          "docs/performance.md"
+          "docs/performance.md",
+          "docs/host-profiling.md"
         ]
       },
       "integration": {

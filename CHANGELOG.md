@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.19 development SDK
+
+- Add opt-in standalone host phase timings while preserving default output and unsafe-unload behavior.
+- Add fresh-process benchmarks with fresh/reused data, original native/Lua result checks and bound input identity.
+- Ship the benchmark runner and preserve existing SDK settings/output files.
+
 ## 0.1.18 development SDK
 
 - Trace all capability groups to narrow offline foundation scopes, implementation/test references and separate integration scenarios.

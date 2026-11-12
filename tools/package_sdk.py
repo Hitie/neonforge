@@ -7,7 +7,7 @@ import struct
 import zipfile
 from pathlib import Path
 
-VERSION = '0.1.18-dev.1'
+VERSION = '0.1.19-dev.1'
 REQUIRED_BINARIES = ('neonforge.exe', 'NeonForge.Core.dll', 'NeonForge.Bootstrap.dll', 'nf_bootstrap_harness.exe', 'nf_console.exe', 'nf_example.dll', 'nf_consumer.dll', 'nf_winmm_probe.exe', 'nf_benchmark.exe', 'nf_typed_example.exe', 'nf_data_values_example.exe', 'nf_math_values_example.exe', 'nf_jobs_example.exe', 'nf_script_benchmark.exe', 'nf_data.exe', 'nf_resources.exe', 'nf_compiler.exe')
 IMPORT_LIBRARIES = ('NeonForge.Core.lib', 'NeonForge.Bootstrap.lib')
 ROOT_FILES = {'.gitattributes', '.clang-format', '.gitignore', 'CMakeLists.txt', 'build.ps1', 'README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'CONTRIBUTING.md', 'SECURITY.md', '.github/CODEOWNERS', 'benchmarks/results/baseline.json', 'benchmarks/results/candidate.json'}
@@ -182,7 +182,7 @@ def build_distributions(source, build, output):
             sdk[name] = data
         elif name.startswith(('examples/native/', 'examples/scripts/', 'examples/data/', 'examples/resources/', 'examples/compiler/', 'examples/console/', 'examples/authoring/')):
             sdk[name] = data
-        elif name.startswith(('docs/', 'schemas/', 'adapters/', 'benchmarks/results/')) or name in {'tools/forge.py', 'tools/authoring.py', 'tools/support_report.py', 'tools/settings_migrations.py', 'tools/package_transactions.py', 'tools/benchmark.py', 'tools/game_audit.py', 'tools/data_store.py', 'tools/windows_files.py', 'tools/compiler_cache.py', 'tools/compiler_workspace.py'}:
+        elif name.startswith(('docs/', 'schemas/', 'adapters/', 'benchmarks/results/')) or name in {'tools/forge.py', 'tools/authoring.py', 'tools/support_report.py', 'tools/startup_benchmark.py', 'tools/settings_migrations.py', 'tools/package_transactions.py', 'tools/benchmark.py', 'tools/game_audit.py', 'tools/data_store.py', 'tools/windows_files.py', 'tools/compiler_cache.py', 'tools/compiler_workspace.py'}:
             sdk[name] = data
     sdk['README.md'] = f'''# NEONFORGE Core {VERSION} — standalone SDK
 
@@ -195,6 +195,8 @@ Extract the complete directory and double-click Run-Demo.cmd. The original C and
 Run runtime/nf_math_values_example.exe for inline float32 vector calls with no serialized payload. Lua vector2/vector3/vector4/quaternion/color values share the negotiated math transport; see docs/math-values.md.
 
 Run runtime/nf_data_values_example.exe for capability-negotiated typed arrays/vectors crossing the native C call boundary. Lua data_value/data_table/data_json supply immutable structured values; see docs/compound-values.md.
+
+Use --profile on standalone host runs for opt-in phase counters. Run python tools/startup_benchmark.py --sdk . --output startup-results.json for verified original native/Lua process cycles; see docs/host-profiling.md. Existing SDK data and output files are preserved.
 
 Run-Typed-Demo.cmd demonstrates signature lookup and typed native invocation from C, preserving its result under data/typed-demo/. See docs/typed-calls.md for ownership, limits and build instructions using lib/NeonForge.Core.lib.
 

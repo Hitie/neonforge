@@ -13,7 +13,7 @@
 
 An original Cyberpunk 2077 modding-platform project with a new API for mod authors. The long-term target brings native plugins, scripting, database edits, resources, game services and developer tools into one package.
 
-**Current build: 0.1.18 development SDK.** The standalone native runtime, Lua layer, offline compiler and developer tools work. Game hooks, TweakDB, resource extensions, game bytecode and game UI are not implemented yet. This build does not replace ArchiveXL, Cyber Engine Tweaks, TweakXL, RED4ext, Codeware or redscript. It has not been tested inside Cyberpunk.
+**Current build: 0.1.19 development SDK.** The standalone native runtime, Lua layer, offline compiler and developer tools work. Game hooks, TweakDB, resource extensions, game bytecode and game UI are not implemented yet. This build does not replace ArchiveXL, Cyber Engine Tweaks, TweakXL, RED4ext, Codeware or redscript. It has not been tested inside Cyberpunk.
 
 ## Working now
 

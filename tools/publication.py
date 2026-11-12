@@ -12,9 +12,11 @@ REPORT_FIELDS={'cases','clock','compiler_msvc','configuration','iterations','run
                'lua','version','environment','recorded_at_utc'}
 CASE_FIELDS={'cleanup_verified','matching_listeners','median_ns_per_operation','min_ns_per_operation',
              'name','operation','operations_per_sample','p95_ns_per_operation','samples_ns_per_operation',
-             'unrelated_listeners','verified_callbacks_per_sample','peak_lua_bytes','verified_operations'}
+             'unrelated_listeners','verified_callbacks_per_sample','peak_lua_bytes','verified_operations',
+             'modules_started','setup_operations','startup_samples_ns','min_startup_ns','median_startup_ns','p95_startup_ns'}
 SCOPES={'standalone C ABI microbenchmarks; no game or competitor comparison',
-        'standalone Lua; no external-framework or game comparison'}
+        'standalone Lua; no external-framework or game comparison',
+        'standalone host process-cycle benchmarks; no game or competitor comparison'}
 
 def object_fields(value,allowed):
     if not isinstance(value,dict) or set(value)-allowed:
@@ -40,7 +42,7 @@ def case_summary(case,comparison=False):
             if value not in ('event_emit','task_cancel','task_run'):raise ValueError('unknown benchmark operation')
         elif key=='cleanup_verified':
             if type(value) is not bool:raise ValueError('invalid cleanup result')
-        elif key=='samples_ns_per_operation':
+        elif key in ('samples_ns_per_operation','startup_samples_ns'):
             if not isinstance(value,list) or len(value)>1000:raise ValueError('invalid sample array')
             for sample in value:measurement(sample)
         else:measurement(value)
@@ -56,10 +58,10 @@ def report_summary(source):
             if not isinstance(value,list) or len(value)>64:raise ValueError('invalid case array')
             result[key]=[case_summary(case) for case in value]
         elif key=='artifacts':
-            object_fields(value,{'benchmark_file','runtime_file','benchmark_sha256','runtime_sha256'})
+            object_fields(value,{'benchmark_file','runtime_file','benchmark_sha256','runtime_sha256','host_file','host_sha256','fixture_sha256'})
             for name,item in value.items():
                 if name.endswith('_sha256'):hash_value(item)
-                elif item not in ('nf_benchmark.exe','NeonForge.Core.dll'):raise ValueError('unexpected artifact filename')
+                elif item not in ('nf_benchmark.exe','NeonForge.Core.dll','neonforge.exe'):raise ValueError('unexpected artifact filename')
         elif key=='comparison':
             object_fields(value,{'baseline_runtime_sha256','cases'})
             if 'baseline_runtime_sha256' in value:hash_value(value['baseline_runtime_sha256'])
