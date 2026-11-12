@@ -11,7 +11,8 @@ import argparse
 import sys
 import tempfile
 import time
-from window_control import ControlError, Session
+from window_control import ControlError, RequestRefused, Session
+from window_identity import IdentityError, bind_fixture
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / 'runtime' if (ROOT / 'runtime').is_dir() else ROOT / 'build/Release'
@@ -137,6 +138,7 @@ class Fixture:
         self.control = None
         self.info = None
         self.dll = None
+        self.binding = None
         self.build = Path(runtime).resolve() if runtime else BUILD
         if core:
             self.build = self.scratch / 'runtime'
@@ -161,6 +163,8 @@ class Fixture:
     def attach_control(self):
         require(not self.mapping and not self.hook, 'existing control must be released')
         validate_target(self.info, self.child, self.build)
+        require(self.binding is None, 'existing identity binding must be released')
+        self.binding = bind_fixture(self.info, self.child, self.build)
         self.open_mapping()
         if self.dll is None:
             self.dll = c.WinDLL(str(self.build / 'NeonForge.Window.dll'), use_last_error=True)
@@ -190,8 +194,8 @@ class Fixture:
         cfg.controller_started = times[0].dwLowDateTime | times[0].dwHighDateTime << 32
         cfg.image_path = str(self.build / 'nf_window_host.exe')
         cfg.data_root = str(self.scratch / 'data')
-        cfg.image_hash[:] = image_digest(self.build / 'nf_window_host.exe')
-        cfg.core_hash[:] = image_digest(self.build / 'NeonForge.Core.dll')
+        cfg.image_hash[:] = bytes.fromhex(self.binding.descriptor.image.sha256)
+        cfg.core_hash[:] = bytes.fromhex(self.binding.descriptor.core.sha256)
     def close_mapping(self):
         if self.view:
             require(k.UnmapViewOfFile(self.view), 'window bridge check failed')
@@ -235,6 +239,9 @@ class Fixture:
                 self.child.terminate()
                 self.child.wait(timeout=5)
         self.close_mapping()
+        if self.binding is not None:
+            self.binding.close()
+            self.binding = None
         if self.dll:
             require(k.FreeLibrary(self.dll._handle), 'window bridge check failed')
             self.dll = None
@@ -252,19 +259,25 @@ class FixtureTransport:
         require(fixture.mapping and fixture.hook and fixture.control is not None, 'fixture control unavailable')
         self.fixture, self.released, self.last = fixture, False, None
     def exited(self):
-        return self.fixture.child.poll() is not None
+        return self.fixture.binding.exited()
     def send(self, command):
         require(not self.released and command in (1, 2, 3), 'control command unavailable')
+        try:
+            self.fixture.binding.verify(require_window=command != 3)
+        except IdentityError as error:
+            raise RequestRefused('target preflight refused') from error
         self.fixture.request(command, wait=False)
         return self.fixture.control.request_id
     def wake(self, sequence):
         require(not self.released, 'control already released')
         ctl = self.fixture.control
+        self.fixture.binding.verify(require_window=ctl.command != 3)
         require(sequence == ctl.request_id, 'wake sequence differs')
         return bool(u.PostThreadMessageW(self.fixture.info['tid'], self.fixture.message,
                                         ctl.config.cookie, sequence))
     def read(self):
         require(not self.released, 'control already released')
+        self.fixture.binding.verify(require_window=False)
         ctl = self.fixture.control
         before = (ctl.pending, ctl.completed_id)
         data = {name: getattr(ctl, name) for name in ('pending', 'completed_id', 'state', 'error',
@@ -275,6 +288,7 @@ class FixtureTransport:
                          core_version=f'{ctl.core_major}.{ctl.core_minor}.{ctl.core_patch}')
         return data
     def barrier(self):
+        self.fixture.binding.verify()
         value = c.c_size_t()
         return bool(u.SendMessageTimeoutW(self.fixture.info['window'], 0, 0, 0, 3, 1000, c.byref(value)))
     def release(self, process_exited=False):
@@ -288,6 +302,9 @@ class FixtureTransport:
             require(unhooked or process_exited, 'hook release failed')
             self.fixture.hook = 0
         self.fixture.close_mapping()
+        if self.fixture.binding is not None:
+            self.fixture.binding.close()
+            self.fixture.binding = None
         self.released = True
 
 def _await(session, expected):
@@ -325,7 +342,7 @@ def main():
     try:
         print(json.dumps(run(args.runtime, args.cycles), sort_keys=True))
         return 0
-    except (SmokeError, ControlError, OSError, ValueError, subprocess.SubprocessError):
+    except (SmokeError, IdentityError, ControlError, OSError, ValueError, subprocess.SubprocessError):
         print('NEONFORGE: window smoke failed; no external process was targeted.', file=sys.stderr)
         return 1
 

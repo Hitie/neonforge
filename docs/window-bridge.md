@@ -32,6 +32,12 @@ Stop acknowledgment must report zero Core resources and pass a bounded `WM_NULL`
 
 Each requested cycle starts a new controller on the same fixture process. The previous mapping and hook are released first, and executable/window/thread ownership is checked again before the next attachment. The smoke report fields and native ABI remain unchanged.
 
+`tools/window_identity.py` pins the spawned process and its selected thread with query/synchronize handles, records their creation identities, and holds checked host/Core file handles through the attachment. File identity includes SHA-256, file index, volume, size and modification value. Writes and renames are refused while the files are pinned. Each work request verifies the bound process, live thread, account/session/integrity context, image identity and window class/ownership again. The fixed-drive path limit for these checked handles is 240 characters.
+
+Target preflight can refuse a new request before the control record is written. The controller distinguishes that refusal from an uncertain posted request, so the original live thread can still receive a stop. Cleanup does not adopt a replacement window or thread; loss of the original cleanup route retains responsibility. Raw paths, SIDs, process/thread/window IDs and creation values are not added to smoke output or default descriptor displays. These are local identity checks, not a sandbox against malicious same-account code.
+
+The handle and token checks use Microsoft's documented [handle duplication](https://learn.microsoft.com/en-us/windows/win32/api/handleapi/nf-handleapi-duplicatehandle), [thread creation times](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getthreadtimes) and [token information](https://learn.microsoft.com/en-us/windows/win32/api/securitybaseapi/nf-securitybaseapi-gettokeninformation) APIs. A matching identity does not establish engine readiness or enable game attachment.
+
 ## Qualification boundary
 
 Source tests exercise owner-thread work, malformed/truncated mappings, changed image/Core hashes, wrong paths and controller identity, nonterminated paths, stale cookies/sequences, mapping release, ordinary message delivery, repeated sessions, incompatible APIs, failed context creation, cleanup retry and controller loss. A separate identity fixture accepts an original image larger than the game executable and refuses hard links, invalid images and oversized files. Extracted SDK checks run the shipped smoke command again.

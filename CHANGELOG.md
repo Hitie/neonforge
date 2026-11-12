@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.22 development SDK
+
+- Bind fixture controllers to pinned process/thread creation identities and host/Core file hashes.
+- Recheck account, session, integrity and window ownership before work; refuse stale or changed targets.
+- Preserve cleanup access to the original thread when a new work request fails preflight.
+- Keep private identity details out of default descriptor displays and smoke reports.
+
 ## 0.1.21 development SDK
 
 - Add an attachment controller that retains ownership across timeouts, malformed replies and incomplete cleanup.

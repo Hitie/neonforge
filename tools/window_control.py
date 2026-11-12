@@ -15,6 +15,10 @@ import time
 class ControlError(RuntimeError):
     pass
 
+class RequestRefused(ControlError):
+    """Transport preflight refused the command before writing or posting it."""
+    pass
+
 
 @dataclass(frozen=True)
 class _Pending:
@@ -74,6 +78,10 @@ class Session:
             if type(sequence) is not int or not 0 < sequence < 1 << 63:
                 raise ControlError('invalid sequence')
             self.pending = _Pending(command, sequence, self.clock() + self.timeout)
+        except RequestRefused:
+            self.pending = None
+            self._retain('target-refused')
+            raise
         except Exception as error:
             self._retain('send-unknown')
             raise ControlError('request outcome unknown; control retained') from error

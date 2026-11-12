@@ -1,6 +1,6 @@
 # Capability and evidence status
 
-Development SDK 0.1.21. The full project remains unfinished.
+Development SDK 0.1.22. The full project remains unfinished.
 
 | Area | Current state |
 | --- | --- |
