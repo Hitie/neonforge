@@ -1,5 +1,10 @@
 # Changes
 
+## 0.1.18 development SDK
+
+- Trace all capability groups to narrow offline foundation scopes, implementation/test references and separate integration scenarios.
+- Add a bounded source consistency checker that rejects incomplete maps, private references, changed scenarios and unsupported engine claims.
+
 ## 0.1.17 development SDK
 
 - Add capability-negotiated inline float32 vectors, quaternions and byte colors without changing typed ABI layouts.

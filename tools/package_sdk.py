@@ -7,7 +7,7 @@ import struct
 import zipfile
 from pathlib import Path
 
-VERSION = '0.1.17-dev.1'
+VERSION = '0.1.18-dev.1'
 REQUIRED_BINARIES = ('neonforge.exe', 'NeonForge.Core.dll', 'NeonForge.Bootstrap.dll', 'nf_bootstrap_harness.exe', 'nf_console.exe', 'nf_example.dll', 'nf_consumer.dll', 'nf_winmm_probe.exe', 'nf_benchmark.exe', 'nf_typed_example.exe', 'nf_data_values_example.exe', 'nf_math_values_example.exe', 'nf_jobs_example.exe', 'nf_script_benchmark.exe', 'nf_data.exe', 'nf_resources.exe', 'nf_compiler.exe')
 IMPORT_LIBRARIES = ('NeonForge.Core.lib', 'NeonForge.Bootstrap.lib')
 ROOT_FILES = {'.gitattributes', '.clang-format', '.gitignore', 'CMakeLists.txt', 'build.ps1', 'README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'CONTRIBUTING.md', 'SECURITY.md', '.github/CODEOWNERS', 'benchmarks/results/baseline.json', 'benchmarks/results/candidate.json'}
@@ -206,7 +206,7 @@ Use runtime/nf_console.exe check examples/console/original-workbench.json to val
 
 Use python tools/forge.py profiles --root <existing-offline-directory> to inspect package profiles. Named profiles, receipt-owned updates and automatic process-interruption recovery are described in docs/package-profiles.md. These are offline package tools; profile selection does not install a game bootstrap or launch a game.
 
-Settings migrations persist recoverable local before/after images and preserve unknown fields. See docs/settings-migrations.md. The source package also supplies tools/release_sdk.py for local build/test/archive qualification; see docs/local-releases.md. No release command uploads files.
+Settings migrations persist recoverable local before/after images and preserve unknown fields. See docs/settings-migrations.md. The source package supplies tools/capability_coverage.py to check the complete narrow offline foundation map; see docs/offline-coverage.md. The source package also supplies tools/release_sdk.py for local build/test/archive qualification; see docs/local-releases.md. No release command uploads files.
 
 Generate original native, Lua, data, resources, compiler or console projects with python tools/forge.py new <directory> --kind <kind> --id example.original --name "Original project". See docs/authoring.md for route commands and adaptation guidance. Use python tools/support_report.py . for a local support summary of known SDK artifacts; --runtime-report accepts an explicitly saved standalone-host report. It omits paths, logs, settings and environment details. See docs/support-reports.md.
 

@@ -1,6 +1,6 @@
 # Capability and evidence status
 
-Development SDK 0.1.17. The full project remains unfinished.
+Development SDK 0.1.18. The full project remains unfinished.
 
 | Area | Current state |
 | --- | --- |
@@ -33,6 +33,8 @@ Development SDK 0.1.17. The full project remains unfinished.
 | Original offline compiler, typed IR, artifacts, persistent cache and file-based build/watch tools | Implemented and tested outside the game; see [compiler](compiler.md) |
 | Game-script bytecode emission and engine integration | Not implemented |
 | Game UI, input and player/world services | Not implemented |
+
+The [foundation map](offline-coverage.md) traces every roadmap group to narrow offline scopes and source/test references. All engine integration scenarios remain unqualified.
 
 The roadmap tracks 95 broad capability groups. These groups include extensive game behavior; the working standalone services are not counted as completed game systems. Additional developer tools implement parts of that scope and improve diagnostics, but do not establish feature parity with all six reference frameworks.
 
