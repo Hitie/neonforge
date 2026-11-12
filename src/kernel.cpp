@@ -458,7 +458,7 @@ nf_status NF_CALL capability_query(nf_runtime *r, nf_str key, nf_capability *out
                          return NF_E_UNAVAILABLE;
                      out->version = i->second;
                      out->implemented = 1;
-                     if (name(key) == "nf.jobs")
+                     if (name(key) == "nf.jobs" || name(key) == "nf.values.data")
                          out->offline_tested = 1;
                      return NF_OK;
                  });
@@ -948,7 +948,7 @@ nf_status NF_CALL typed_register(nf_runtime *runtime, nf_context owner, nf_str k
                      context(r, owner);
                      if (!out || !fn || !signature ||
                          signature->struct_size != sizeof(*signature) || signature->reserved ||
-                         signature->result_kind > NF_VALUE_BYTES ||
+                         signature->result_kind > NF_VALUE_DATA ||
                          signature->argument_count > 32 ||
                          (!signature->argument_kinds && signature->argument_count))
                          fail(NF_E_ARGUMENT, "invalid typed function signature");
@@ -961,7 +961,7 @@ nf_status NF_CALL typed_register(nf_runtime *runtime, nf_context owner, nf_str k
                      for (uint32_t i = 0; i < signature->argument_count; ++i)
                      {
                          auto kind = signature->argument_kinds[i];
-                         if (!kind || kind > NF_VALUE_BYTES)
+                         if (!kind || kind > NF_VALUE_DATA)
                              fail(NF_E_ARGUMENT, "invalid typed argument kind");
                          arguments.push_back(kind);
                      }
@@ -1112,7 +1112,7 @@ nf_status NF_CALL typed_read(nf_runtime *runtime, nf_context owner, nf_token id,
                      if (entry->second.owner != owner)
                          return NF_E_OWNER;
                      auto &value = entry->second.value;
-                     bool text = value.value.kind == NF_VALUE_UTF8,
+                     bool text = value.value.kind == NF_VALUE_UTF8 || value.value.kind == NF_VALUE_DATA,
                           bytes = value.value.kind == NF_VALUE_BYTES;
                      *needed = text || bytes ? value.storage.size() + (text ? 1 : 0) : 0;
                      if (capacity < *needed || (!buffer && *needed))
@@ -1269,7 +1269,7 @@ const nf_api &kernel_api()
                                NF_ABI_VERSION,
                                0,
                                1,
-                               15,
+                               16,
                                0,
                                create,
                                destroy,

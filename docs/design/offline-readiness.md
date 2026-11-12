@@ -19,6 +19,8 @@ This is a fresh local comparison baseline, not independent Steam depot authentic
 7. Complete original examples, generators, migration guides, support reports, licensing/provenance and release automation.
 8. Qualify all offline paths with malformed-input/fuzz/fault tests, longevity, resource accounting, cold/warm startup and representative end-to-end benchmarks. Explain failures and regressions.
 
+Standalone structured native/Lua transport is implemented for the original data descriptors; see [structured values](../compound-values.md). Engine object/reflection transport and the integration scenarios remain pending. Seeded model mutation and combined owner lifecycle workloads are available in [offline qualification](../offline-qualification.md).
+
 ## Gate before live integration
 
 Each of the 95 capability groups must identify its offline implementation, acceptance evidence and later engine-dependent checks. Every required offline acceptance case must pass; sample mods must work from extracted SDK packages; installation recovery must preserve unrelated files/settings; no unresolved release-blocking review/security finding may remain. An integration scenario and build identity must exist for every engine-dependent capability.

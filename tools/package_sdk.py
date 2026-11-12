@@ -7,8 +7,8 @@ import struct
 import zipfile
 from pathlib import Path
 
-VERSION = '0.1.15-dev.3'
-REQUIRED_BINARIES = ('neonforge.exe', 'NeonForge.Core.dll', 'NeonForge.Bootstrap.dll', 'nf_bootstrap_harness.exe', 'nf_console.exe', 'nf_example.dll', 'nf_consumer.dll', 'nf_winmm_probe.exe', 'nf_benchmark.exe', 'nf_typed_example.exe', 'nf_jobs_example.exe', 'nf_script_benchmark.exe', 'nf_data.exe', 'nf_resources.exe', 'nf_compiler.exe')
+VERSION = '0.1.16-dev.2'
+REQUIRED_BINARIES = ('neonforge.exe', 'NeonForge.Core.dll', 'NeonForge.Bootstrap.dll', 'nf_bootstrap_harness.exe', 'nf_console.exe', 'nf_example.dll', 'nf_consumer.dll', 'nf_winmm_probe.exe', 'nf_benchmark.exe', 'nf_typed_example.exe', 'nf_data_values_example.exe', 'nf_jobs_example.exe', 'nf_script_benchmark.exe', 'nf_data.exe', 'nf_resources.exe', 'nf_compiler.exe')
 IMPORT_LIBRARIES = ('NeonForge.Core.lib', 'NeonForge.Bootstrap.lib')
 ROOT_FILES = {'.gitattributes', '.clang-format', '.gitignore', 'CMakeLists.txt', 'build.ps1', 'README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'CONTRIBUTING.md', 'SECURITY.md', '.github/CODEOWNERS', 'benchmarks/results/baseline.json', 'benchmarks/results/candidate.json'}
 DIRECTORIES = {
@@ -158,6 +158,7 @@ def build_distributions(source, build, output):
         'runtime/nf_bootstrap_harness.exe': binaries['nf_bootstrap_harness.exe'],
         'runtime/nf_console.exe': binaries['nf_console.exe'],
         'runtime/nf_typed_example.exe': binaries['nf_typed_example.exe'],
+        'runtime/nf_data_values_example.exe': binaries['nf_data_values_example.exe'],
         'runtime/nf_jobs_example.exe': binaries['nf_jobs_example.exe'],
         'runtime/nf_script_benchmark.exe': binaries['nf_script_benchmark.exe'],
         'runtime/nf_data.exe': binaries['nf_data.exe'],
@@ -189,6 +190,8 @@ One foundation. Build Night City.
 This is a development SDK, not an installed Cyberpunk mod or a replacement for the six reference frameworks. Standalone Lua, typed data, symbolic resource composition and an original offline compiler are available. Engine hooks, TweakDB integration, archive mounting, game bytecode and game UI remain unavailable. Do not copy this package over your game's loaders.
 
 Extract the complete directory and double-click Run-Demo.cmd. The original C and C++ plugins exchange a service, receive an event, execute a deferred task and persist their results under data/. No game installation is required. Windows x64 and the Microsoft Visual C++ x64 runtime are required; Python 3.10+ is needed for the developer tools, including data_store.py. Native runtime/data commands do not require Python.
+
+Run runtime/nf_data_values_example.exe for capability-negotiated typed arrays/vectors crossing the native C call boundary. Lua data_value/data_table/data_json supply immutable structured values; see docs/compound-values.md.
 
 Run-Typed-Demo.cmd demonstrates signature lookup and typed native invocation from C, preserving its result under data/typed-demo/. See docs/typed-calls.md for ownership, limits and build instructions using lib/NeonForge.Core.lib.
 

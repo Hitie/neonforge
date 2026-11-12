@@ -67,11 +67,12 @@ TEST(repeated_owner_churn_releases_all_runtime_resources)
     nf_context stale = 0;
     nf_token old_function = 0, old_result = 0;
     unsigned events = 0, tasks = 0;
-    constexpr uint32_t kind = NF_VALUE_UTF8;
-    nf_signature signature{sizeof(signature), kind, 1, 0, &kind};
-    const std::string payload("owned\0payload", 13);
     for (size_t round = 0; round < rounds; ++round)
     {
+        uint32_t kind = round % 2 ? NF_VALUE_DATA : NF_VALUE_UTF8;
+        nf_signature signature{sizeof(signature), kind, 1, 0, &kind};
+        const std::string payload = kind == NF_VALUE_DATA ? R"({"type":"vector3","value":[1,2,3]})"
+                                                          : std::string("owned\0payload", 13);
         nf_context provider = 0, caller = 0;
         CHECK(core->context_create(runtime, text("longevity.provider"), &provider) == NF_OK);
         CHECK(core->context_create(runtime, text("longevity.caller"), &caller) == NF_OK);

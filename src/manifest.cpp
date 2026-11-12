@@ -8,10 +8,9 @@ namespace nf
 const std::map<std::string, uint32_t, std::less<>> &core_capabilities()
 {
     static const std::map<std::string, uint32_t, std::less<>> c = {
-        {"nf.core", 1},     {"nf.events", 1},
-        {"nf.tasks", 1},    {"nf.services", 1},
-        {"nf.settings", 1}, {"nf.diagnostics", 1},
-        {"nf.values", 1},   {"nf.reflection.functions", 1}, {"nf.jobs",1}};
+        {"nf.core", 1},     {"nf.events", 1},      {"nf.tasks", 1},  {"nf.services", 1},
+        {"nf.settings", 1}, {"nf.diagnostics", 1}, {"nf.values", 1}, {"nf.reflection.functions", 1},
+        {"nf.jobs", 1},     {"nf.values.data", 1}};
     return c;
 }
 Version Version::parse(std::string_view text)
@@ -94,8 +93,8 @@ bool safe_relative_path(std::string_view path)
             if (c >= 'a' && c <= 'z')
                 c = static_cast<char>(c - 'a' + 'A');
         bool device_port = base.starts_with("COM") || base.starts_with("LPT");
-        if (base == "CON" || base == "PRN" || base == "AUX" || base == "NUL" ||
-            base == "CONIN$" || base == "CONOUT$" ||
+        if (base == "CON" || base == "PRN" || base == "AUX" || base == "NUL" || base == "CONIN$" ||
+            base == "CONOUT$" ||
             (device_port && base.size() == 4 && base[3] >= '1' && base[3] <= '9') ||
             (device_port && base.size() == 5 && base[3] == '\xc2' &&
              (base[4] == '\xb9' || base[4] == '\xb2' || base[4] == '\xb3')))

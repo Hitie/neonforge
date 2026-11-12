@@ -313,6 +313,129 @@ TEST(script_relative_root_is_stable_after_working_directory_changes)
     CHECK(f.scripts->execute("script.relative", "assert(require('helper')==42)"));
     CHECK(f.scripts->reload("script.relative"));
 }
+
+TEST(script_structured_values_round_trip_owned_typed_arrays)
+{
+    Fixture f;
+    f.file("provider.lua", "nf.export('script.data','data',{'data'},function(x) return x end)");
+    CHECK(f.load("script.provider", "provider.lua") && f.load("script.consumer"));
+    CHECK(f.scripts->execute("script.consumer", R"lua(
+      local descriptor = {type='array',element={type='vector3'},value={{type='vector3',value={1,2,3}}}}
+      local original = nf.data_value(descriptor)
+      descriptor.value[1].value[1] = 999
+      local returned = nf.call('script.data', original)
+      assert(nf.data_value(original)~=original)
+      assert(not pcall(function() original.value=1 end))
+      assert(not pcall(nf.call,'script.data',descriptor))
+      local copy = nf.data_table(returned)
+      assert(copy.type=='array' and copy.value[1].value[1]==1 and copy.value[1].value[3]==3)
+      copy.value[1].value[1]=888
+      assert(nf.data_table(original).value[1].value[1]==1)
+      local exact = nf.data_value({type='u64',value='18446744073709551615'})
+      assert(nf.data_table(nf.call('script.data',exact)).value=='18446744073709551615')
+      assert(nf.data_json(nf.data_value(nf.data_json(original)))==nf.data_json(original))
+      assert(not pcall(nf.data_value,{type='vector3',value={1,2}}))
+      assert(not pcall(nf.data_value,{type='array',element={type='u64'},value={{type='i64',value='1'}}}))
+      local signature=nf.signature('script.data'); assert(signature.result=='data' and signature.arguments[1]=='data')
+    )lua"));
+    nf_typed_stats stats{sizeof(stats)};
+    CHECK(typed->stats(f.runtime, &stats) == NF_OK && stats.results == 0 &&
+          stats.retained_payload_bytes == 0);
+}
+
+TEST(script_data_values_enforce_table_domains_and_bounds)
+{
+    Fixture f;
+    CHECK(f.load());
+    if (!f.scripts->execute("script.one", R"lua(
+      local cases={
+        {type='vector2',value={1,2}}, {type='vector4',value={1,2,3,4}},
+        {type='quaternion',value={0,0,0,1}}, {type='color',value={0,128,255,255}},
+        {type='enum',enum_type='Original.Rarity',value='Rare'},
+        {type='array',element={type='vector3'},value={}},
+        {type='i64',value=math.mininteger}, {type='u64',value=nf.u64('18446744073709551615')},
+        {type='id',value='18446744073709551615'}, {type='f64',value=1.25},
+        {type='resource',value='original/mesh.nf'}, {type='localization',value='Original.Greeting'},
+        {type='name',value='Original'}, {type='bool',value=true}, {type='string',value='a\0b'}
+      }
+      for _,descriptor in ipairs(cases) do
+        local value=nf.data_value(descriptor)
+        assert(nf.data_table(value).type==descriptor.type)
+        assert(nf.data_json(nf.data_value(nf.data_json(value)))==nf.data_json(value))
+      end
+      assert(nf.data_table(nf.data_value(cases[7])).value=='-9223372036854775808')
+      assert(nf.data_table(nf.data_value(cases[8])).value=='18446744073709551615')
+      assert(not pcall(nf.data_value,{type='vector3',value={[1]=1,[3]=3}}))
+      assert(not pcall(nf.data_value,{type='vector2',value={1,2,extra=3}}))
+      assert(not pcall(nf.data_value,{type='vector2',value={1,math.maxinteger}}))
+      assert(not pcall(nf.data_value,{type='color',value={1,2,3,256}}))
+      assert(not pcall(nf.data_value,{type='bool',value=1}))
+      assert(not pcall(nf.data_value,{type='u64',value=-1}))
+      assert(not pcall(nf.data_value,{type='i64',value=1.5}))
+      assert(not pcall(nf.data_value,{type='f64',value=math.huge}))
+      assert(not pcall(nf.data_value,{type='string',value='\255'}))
+      assert(not pcall(nf.data_value,{type='string',value=string.rep('x',1048576)}))
+      assert(not pcall(nf.data_value,{type='bool',value=true,extra=1}))
+      assert(not pcall(nf.data_table,{}))
+      local cycle={type='array',value={}}; cycle.element=cycle
+      assert(not pcall(nf.data_value,cycle))
+      local many={}; for i=1,4097 do many[i]={type='bool',value=true} end
+      assert(not pcall(nf.data_value,{type='array',element={type='bool'},value=many}))
+      local child=nf.data_value({type='vector3',value={1,2,3}})
+      assert(nf.data_table(nf.data_value({type='array',element={type='vector3'},value={child}})).value[1].value[3]==3)
+    )lua"))
+        throw std::runtime_error(f.scripts->error());
+}
+TEST(script_data_result_is_released_when_userdata_allocation_fails)
+{
+    Fixture f({65536, 100000, 32});
+    CHECK(f.load());
+    nf_context native = 0;
+    CHECK(core->context_create(f.runtime, span("native.data"), &native) == NF_OK);
+    std::string source = "{\"type\":\"string\",\"value\":\"" + std::string(100000, 'x') + "\"}";
+    nf_signature signature{sizeof(signature), NF_VALUE_DATA, 0, 0, nullptr};
+    auto callback = +[](nf_context, nf_context, const nf_value *, uint32_t, nf_value *out,
+                        void *user) -> nf_status
+    {
+        const auto &text = *static_cast<std::string *>(user);
+        out->kind = NF_VALUE_DATA;
+        out->as.text = span(text);
+        return NF_OK;
+    };
+    nf_token function = 0;
+    CHECK(typed->function_register(f.runtime, native, span("native.data"), &signature, callback,
+                                   &source, &function) == NF_OK);
+    CHECK(!f.scripts->execute("script.one", "nf.call('native.data')"));
+    nf_typed_stats stats{sizeof(stats)};
+    CHECK(typed->stats(f.runtime, &stats) == NF_OK && stats.results == 0 &&
+          stats.retained_payload_bytes == 0);
+    CHECK(core->context_close(f.runtime, native) == NF_OK &&
+          core->context_release(f.runtime, native) == NF_OK);
+}
+
+TEST(script_data_call_churn_releases_results_and_contexts)
+{
+    Fixture f;
+    CHECK(f.load());
+    if (!f.scripts->execute("script.one", R"lua(
+      nf.export('script.data.churn','data',{'data'},function(x) return x end)
+      for i=1,2000 do
+        local value=nf.data_value({type='vector3',value={i,i+1,i+2}})
+        assert(nf.data_table(nf.call('script.data.churn',value)).value[3]==i+2)
+      end
+    )lua"))
+        throw std::runtime_error(f.scripts->error());
+    nf_typed_stats stats{sizeof(stats)};
+    CHECK(typed->stats(f.runtime, &stats) == NF_OK && stats.functions == 1 && stats.results == 0 &&
+          stats.retained_payload_bytes == 0);
+    CHECK(f.scripts->unload("script.one"));
+    CHECK(typed->stats(f.runtime, &stats) == NF_OK && stats.functions == 0 && stats.results == 0 &&
+          stats.retained_payload_bytes == 0);
+    nf_stats runtime_stats{sizeof(runtime_stats)};
+    CHECK(core->stats(f.runtime, &runtime_stats) == NF_OK && runtime_stats.contexts == 0 &&
+          runtime_stats.subscriptions == 0 && runtime_stats.queued_tasks == 0);
+}
+
 int main()
 {
     if (nf_get_api(1, sizeof(nf_api), &core) != NF_OK ||

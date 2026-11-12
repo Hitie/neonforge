@@ -46,6 +46,15 @@ class ReleaseTests(unittest.TestCase):
         (output/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(data).hexdigest()+'  '+name+'\n' for name,data in sorted(files.items())))
         with self.assertRaises(release.ReleaseError):release.verify(output)
 
+    def test_changed_source_cannot_replace_qualification_receipt(self):
+        previous=(self.evidence/'verification.json').read_bytes()
+        expected=release.source_hash(SOURCE)
+        changed=self.root/'changed-source';changed.mkdir()
+        (changed/'README.md').write_text('Original changed source fixture')
+        with self.assertRaises(release.ReleaseError):
+            release.record_verification(changed,BUILD,self.evidence,['fixture'],expected_source=expected)
+        self.assertEqual((self.evidence/'verification.json').read_bytes(),previous)
+
     def test_failed_or_changed_evidence_cannot_publish(self):
         output=self.root/'release'
         (self.evidence/'test-results.xml').write_bytes(b'<testsuite tests="1"><testcase name="fixture"><failure/></testcase></testsuite>')

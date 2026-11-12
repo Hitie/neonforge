@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.16 development SDK
+
+- Add capability-negotiated native/Lua transport for original typed data values, including vectors, enums and nested arrays.
+- Add immutable Lua data values, descriptor table/JSON construction and independent table export.
+- Preserve typed API layouts and primitive behavior; validate descriptor domains, ownership, result budgets and allocation failures.
+- Ship an original C11 structured-value example and exercise it from extracted SDK packages.
+
 ## 0.1.15 development SDK
 
 - Add seeded model/source/artifact/checkpoint mutation workloads and persistent runtime ownership churn.

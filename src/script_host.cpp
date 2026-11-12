@@ -4,6 +4,7 @@
 #include "lua.h"
 #include "lualib.h"
 #include "manifest.hpp"
+#include "script_data.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -445,8 +446,8 @@ struct Script
         size_t size = 0;
         const char *text = luaL_checklstring(L, index, &size);
         std::string_view name(text, size);
-        const char *names[] = {"void", "bool", "i64", "u64", "f64", "utf8", "bytes"};
-        for (uint32_t i = 0; i < 7; ++i)
+        const char *names[] = {"void", "bool", "i64", "u64", "f64", "utf8", "bytes", "data"};
+        for (uint32_t i = 0; i < 8; ++i)
             if (name == names[i])
                 return i;
         luaL_error(L, "unknown value kind");
@@ -454,7 +455,7 @@ struct Script
     }
     static const char *kind_name(uint32_t kind)
     {
-        const char *names[] = {"void", "bool", "i64", "u64", "f64", "utf8", "bytes"};
+        const char *names[] = {"void", "bool", "i64", "u64", "f64", "utf8", "bytes", "data"};
         return names[kind];
     }
     static int u64(lua_State *L)
@@ -495,6 +496,9 @@ struct Script
         value.kind = type;
         switch (type)
         {
+        case NF_VALUE_DATA:
+            value.as.text = script_data::view(L, index);
+            break;
         case NF_VALUE_VOID:
             if (!lua_isnil(L, index))
                 luaL_error(L, "void result must be nil");
@@ -551,6 +555,9 @@ struct Script
     {
         switch (value.kind)
         {
+        case NF_VALUE_DATA:
+            script_data::push(L, value.as.text);
+            break;
         case NF_VALUE_VOID:
             lua_pushnil(L);
             break;
@@ -683,7 +690,7 @@ struct Script
             [&](lua_State *L)
             {
                 auto result = value_from(L, -1, binding.result_kind);
-                if (result.kind == NF_VALUE_UTF8)
+                if (result.kind == NF_VALUE_UTF8 || result.kind == NF_VALUE_DATA)
                 {
                     binding.returned.assign(result.as.text.data,
                                             static_cast<size_t>(result.as.text.size));
@@ -925,11 +932,15 @@ struct Script
                 lua_setfield(L, -2, "__metatable");
                 lua_pop(L, 1);
                 lua_newtable(L);
+                script_data::install(L);
                 for (auto item : {std::pair<const char *, lua_CFunction>{"settings_write",
                                                                          guarded<settings_write>},
                                   {"settings_read", guarded<settings_read>},
                                   {"log", guarded<log>},
                                   {"u64", guarded<u64>},
+                                  {"data_value", guarded<script_data::create>},
+                                  {"data_table", guarded<script_data::unpack>},
+                                  {"data_json", guarded<script_data::json>},
                                   {"call", guarded<call>},
                                   {"signature", guarded<signature>},
                                   {"export", guarded<export_function>},

@@ -1,6 +1,6 @@
 # Capability and evidence status
 
-Development SDK 0.1.15. The full project remains unfinished.
+Development SDK 0.1.16. The full project remains unfinished.
 
 | Area | Current state |
 | --- | --- |
@@ -9,6 +9,7 @@ Development SDK 0.1.15. The full project remains unfinished.
 | Context/event/task/service ownership | Implemented and tested outside the game |
 | Native worker jobs, cancellation and creating-thread completions | Implemented and tested outside the game; see [worker jobs](worker-jobs.md) |
 | Typed values, function signatures and native invocation | Implemented and tested outside the game; see [typed-calls.md](typed-calls.md) |
+| Native/Lua structured value transport | Capability-negotiated typed arrays, vectors and original data descriptors; see [structured values](compound-values.md) |
 | Settings, structured logs and mod metrics | Implemented and tested outside the game |
 | Indexed events, direct task cancellation and real-DLL benchmarks | Implemented and tested outside the game; see performance.md |
 | Package receipts, preservation, named profiles and interruption recovery | Implemented and tested on offline Windows fixtures, including process-kill/recovery tests; power-loss and game deployment qualification pending; see [package profiles](package-profiles.md) |
@@ -38,7 +39,7 @@ Every future capability must identify its implementation, negative/lifecycle tes
 
 ## Next integration gate
 
-Complete the [offline readiness plan](design/offline-readiness.md) before live integration. Read-only installation research supplies build identity, format and type evidence. Offline values/transactions, templates/inheritance, checkpoint import/export and caller-driven last-valid reload are implemented. The developer store now supplies polling file watching and tested process-interruption recovery. Hardware power-loss qualification, expanded native/Lua transport and engine adapters remain pending.
+Complete the [offline readiness plan](design/offline-readiness.md) before live integration. Read-only installation research supplies build identity, format and type evidence. Offline values/transactions, templates/inheritance, checkpoint import/export and caller-driven last-valid reload are implemented. The developer store now supplies polling file watching and tested process-interruption recovery. Hardware power-loss qualification, engine object/native transport and engine adapters remain pending.
 
 After that offline gate, qualify a complete original bootstrap, demonstrate safe initialization timing and verify the first engine lifecycle/native call on an isolated candidate profile. Only then enable the corresponding adapter capability. The SDK candidate remains intended for standalone developer evaluation.
 

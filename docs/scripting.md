@@ -2,6 +2,8 @@
 
 NEONFORGE 0.1.3 embeds Lua 5.5.1 in the standalone native host. Original Lua and DLL packages share manifest validation, dependency ordering, the core event/task/settings services and typed native calls. This is a working offline authoring layer. Engine reflection, game lifecycle/input, overlay and TweakDB remain unavailable.
 
+Structured calls also accept immutable `data` values. Use `nf.data_value` with a descriptor table or JSON, `nf.data_table` for an independent table copy, and `nf.data_json` for encoded JSON. See [structured values](compound-values.md) for exact integer, array and ownership rules. Manifests using this extension require `nf.values.data` version 1.
+
 ## Try it
 
 Extract the SDK and open `Run-Lua-Demo.cmd`, or run from its root:
@@ -64,6 +66,6 @@ The embedding `ScriptHost` offers `reload(id)` as stop-and-reload, with 100-cycl
 
 ## Benchmarks and provenance
 
-The SDK includes `runtime/nf_script_benchmark.exe`. Run `runtime/nf_script_benchmark.exe 250 7` for raw JSON samples of typed Lua calls, event callbacks and complete load/unload cycles. One warmup sample is discarded. Every sample validates observable results and complete resource cleanup. Reported peak Lua bytes include setup/verification allocations and exclude C++/core/process memory. These synthetic workloads do not compare external frameworks, loading real game mods or game FPS. Timing has no CI performance threshold.
+The SDK includes `runtime/nf_script_benchmark.exe`. Run `runtime/nf_script_benchmark.exe 250 7` for raw JSON samples of primitive typed Lua calls, structured data calls, event callbacks and complete load/unload cycles. The data-call case uses a preconstructed vector3, performs a checked echo and converts its result to an independent table; its unit includes descriptor validation/copying and table conversion. Other call cases use different payloads and are not interchangeable work. One warmup sample is discarded. Every sample validates observable results and complete resource cleanup. Reported peak Lua bytes include setup/verification allocations and exclude C++/core/process memory. These synthetic workloads do not compare external frameworks, loading real game mods or game FPS. Timing has no CI performance threshold.
 
 Lua source is pinned to its official archive, compiled unmodified as C++ for exception unwinding, and verified against per-file hashes. See [dependency notices](../THIRD_PARTY_NOTICES.md), [the official manual](https://www.lua.org/manual/5.5/manual.html) and [the official download](https://www.lua.org/download.html). Original adapter code remains under the repository GPLv3 license; Lua retains its MIT notice.

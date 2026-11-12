@@ -14,7 +14,8 @@ extern "C"
         NF_VALUE_U64 = 3,
         NF_VALUE_F64 = 4,
         NF_VALUE_UTF8 = 5,
-        NF_VALUE_BYTES = 6
+        NF_VALUE_BYTES = 6,
+        NF_VALUE_DATA = 7
     };
     typedef struct nf_value
     {

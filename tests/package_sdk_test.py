@@ -21,6 +21,23 @@ spec.loader.exec_module(package_sdk)
 
 
 class DistributionTests(unittest.TestCase):
+    def test_extracted_sdk_structured_native_values(self):
+        result=package_sdk.build_distributions(SOURCE,BUILD,self.root/'dist')
+        with zipfile.ZipFile(self.root/'dist'/result['sdk']['name']) as archive:archive.extractall(self.root/'data-sdk')
+        sdk=next((self.root/'data-sdk').iterdir())
+        def check(binary):
+            run=subprocess.run([str(binary)],cwd=sdk,capture_output=True,timeout=30)
+            self.assertEqual(run.returncode,0,run.stderr)
+            self.assertEqual(json.loads(run.stdout)['value'][0]['value'],[1,2,3])
+        check(sdk/'runtime/nf_data_values_example.exe')
+        project=self.root/'data-client';project.mkdir()
+        (project/'CMakeLists.txt').write_text('cmake_minimum_required(VERSION 3.25)\nproject(DataClient LANGUAGES C)\nset(CMAKE_C_STANDARD 11)\nadd_executable(data_client "'+(sdk/'examples/native/data_values.c').as_posix()+'")\ntarget_include_directories(data_client PRIVATE "'+(sdk/'include').as_posix()+'")\ntarget_link_libraries(data_client PRIVATE "'+(sdk/'lib/NeonForge.Core.lib').as_posix()+'")\n')
+        for command in (['cmake','-S',str(project),'-B',str(project/'build'),'-A','x64'],['cmake','--build',str(project/'build'),'--config','Release']):
+            built=subprocess.run(command,capture_output=True,timeout=120)
+            self.assertEqual(built.returncode,0,built.stdout+built.stderr)
+        target=project/'build/Release';shutil.copy2(sdk/'runtime/NeonForge.Core.dll',target/'NeonForge.Core.dll')
+        check(target/'data_client.exe')
+
     def test_extracted_sdk_recoverable_settings_migration(self):
         result=package_sdk.build_distributions(SOURCE,BUILD,self.root/'dist')
         with zipfile.ZipFile(self.root/'dist'/result['sdk']['name']) as archive:archive.extractall(self.root/'migration-sdk')

@@ -53,8 +53,10 @@ def artifacts(build):
     return {name:checks.digest(read(build/name)) for name in (*package.REQUIRED_BINARIES,*package.IMPORT_LIBRARIES)}
 
 
-def record_verification(source,build,evidence,expected_tests):
-    value={'format':1,'version':package.VERSION,'source_sha256':source_hash(source),'artifacts':artifacts(build),
+def record_verification(source,build,evidence,expected_tests,expected_source=None):
+    source_digest=source_hash(source)
+    if expected_source is not None and source_digest!=expected_source:raise ReleaseError('source changed before verification receipt')
+    value={'format':1,'version':package.VERSION,'source_sha256':source_digest,'artifacts':artifacts(build),
            'evidence':{name:checks.digest(read(evidence/name,1048576)) for name in EVIDENCE},'expected_tests':expected_tests}
     (evidence/'verification.json').write_bytes(encode(value))
     return value
@@ -192,7 +194,7 @@ def qualify(source,build,output):
         if index==2:expected=[test['name'] for test in json.loads(result.stdout)['tests']]
         if index==5:(scratch/'script-benchmark-results.json').write_bytes(result.stdout)
     if source_hash(source)!=before:raise ReleaseError('source changed during qualification')
-    record_verification(source,build/'Release',scratch,expected)
+    record_verification(source,build/'Release',scratch,expected,expected_source=before)
     return prepare(source,build/'Release',scratch,output)
 
 
