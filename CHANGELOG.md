@@ -2,6 +2,8 @@
 
 ## 0.1.15 development SDK
 
+- Add seeded model/source/artifact/checkpoint mutation workloads and persistent runtime ownership churn.
+- Check last-valid reloads, repeatable generations, stale tokens, service pinning and resource cleanup across combined native subsystems.
 - Restartable per-file settings migrations with shared locking, Unicode filename handling and preserved unknown values.
 - Local release qualification with matching source/build evidence, sanitized test/benchmark reports and checked directory publication.
 - Bounded archive integrity and content gates; release verification performs no upload or game operation.

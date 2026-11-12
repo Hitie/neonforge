@@ -14,6 +14,7 @@ Development SDK 0.1.15. The full project remains unfinished.
 | Package receipts, preservation, named profiles and interruption recovery | Implemented and tested on offline Windows fixtures, including process-kill/recovery tests; power-loss and game deployment qualification pending; see [package profiles](package-profiles.md) |
 | Settings migration and project generation | Implemented developer tools, tested outside the game |
 | Settings migration interruption recovery and local release qualification | Offline implementation; see [settings migrations](settings-migrations.md) and [local releases](local-releases.md) |
+| Seeded model mutation and combined owner lifecycle qualification | Standalone workloads; see [offline qualification](offline-qualification.md) |
 | Native/Lua/data/resource/compiler/console starters and support summaries | Implemented offline; generated projects exercised from extracted SDK packages; see [authoring](authoring.md) and [support reports](support-reports.md) |
 | Exact-build/PE/address diagnostics | Read-only identity/metadata tooling; no validated engine call map |
 | Windows WINMM export probe | System-library experiment; no game bootstrap qualification |

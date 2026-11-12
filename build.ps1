@@ -62,6 +62,8 @@ try {
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\src\compiler_cli.cpp') @compilerObjects '/Fe:nf_compiler.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\model_qualification.cpp') @compilerObjects 'developer_model.obj' '/Fe:nf_model_qualification.exe'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common '/LD' ($PSScriptRoot+'\src\exports.cpp') ($PSScriptRoot+'\src\kernel.cpp') ($PSScriptRoot+'\src\worker_pool.cpp') ($PSScriptRoot+'\src\json.cpp') ($PSScriptRoot+'\src\manifest.cpp') '/Fe:NeonForge.Core.dll'
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common '/LD' ($PSScriptRoot+'\src\bootstrap.cpp') 'resource_hash.obj' 'json.obj' 'NeonForge.Core.lib' 'bcrypt.lib' '/Fe:NeonForge.Bootstrap.dll'
@@ -81,6 +83,8 @@ try {
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\kernel_tests.cpp') 'NeonForge.Core.lib' '/Fe:nf_kernel_tests.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\typed_tests.cpp') 'NeonForge.Core.lib' '/Fe:nf_typed_tests.exe'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\runtime_longevity.cpp') 'NeonForge.Core.lib' '/Fe:nf_runtime_longevity.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @ccommon '/std:c11' ($PSScriptRoot+'\examples\native\typed_calls.c') 'NeonForge.Core.lib' '/Fe:nf_typed_example.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
@@ -138,6 +142,8 @@ try {
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\jobs_host_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_script_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_typed_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
+    & .\nf_model_qualification.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
+    & .\nf_runtime_longevity.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_typed_example.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_event_routes_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_plugin_abi_test.exe .\nf_example.dll .\nf_consumer.dll .\nf_generated.dll;if($LASTEXITCODE){exit $LASTEXITCODE}
