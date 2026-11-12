@@ -597,6 +597,85 @@ TEST(data_results_obey_shared_payload_budget_and_owner_cleanup)
     CHECK(f.stats().results == 0 && f.stats().retained_payload_bytes == 0);
 }
 
+TEST(inline_math_values_preserve_abi_and_round_trip_without_payload_storage)
+{
+    CHECK(sizeof(nf_value) == 24 && sizeof(nf_typed_api) == 72);
+    Fixture f;
+    constexpr uint32_t kind = 9;
+    auto function = register_echo(f, kind);
+    const float components[4] = {1, 2, 3, 0};
+    auto input = value(kind);
+    std::memcpy(&input.as, components, sizeof(components));
+    auto converted = value(NF_VALUE_VOID);
+    CHECK(typed->value_convert(&input, kind, &converted) == NF_OK);
+    nf_token result = 0;
+    CHECK(typed->function_invoke(f.runtime, f.b, function, &input, 1, &result) == NF_OK);
+    auto output = value(NF_VALUE_VOID);
+    uint64_t needed = 99;
+    CHECK(typed->result_read(f.runtime, f.b, result, &output, nullptr, 0, &needed) == NF_OK &&
+          needed == 0 && output.kind == kind);
+    CHECK(std::memcmp(&output.as, components, 3 * sizeof(float)) == 0 &&
+          f.stats().retained_payload_bytes == 0);
+    CHECK(typed->result_release(f.runtime, f.b, result) == NF_OK);
+}
+
+TEST(inline_math_domains_are_validated_without_coercion)
+{
+    CHECK(sizeof(nf_vector2) == 8 && sizeof(nf_vector3) == 12 && sizeof(nf_vector4) == 16 &&
+          sizeof(nf_color) == 4);
+    for (uint32_t kind : {NF_VALUE_VECTOR2, NF_VALUE_VECTOR3, NF_VALUE_VECTOR4, NF_VALUE_QUATERNION,
+                          NF_VALUE_COLOR})
+    {
+        Fixture f;
+        auto function = register_echo(f, kind);
+        auto input = value(kind), output = value(NF_VALUE_VOID);
+        if (kind == NF_VALUE_COLOR)
+            input.as.color = {0, 128, 255, 255};
+        else
+        {
+            const float components[4] = {1, 2, 3, 4};
+            std::memcpy(&input.as, components, sizeof(components));
+        }
+        auto original = input;
+        CHECK(typed->value_convert(&input, kind, &output) == NF_OK && output.kind == kind);
+        CHECK(typed->value_convert(&input, NF_VALUE_DATA, &output) == NF_E_ARGUMENT &&
+              output.kind == kind);
+        nf_token result = 0;
+        CHECK(typed->function_invoke(f.runtime, f.b, function, &input, 1, &result) == NF_OK);
+        input.as.u64 = 0;
+        CHECK(core->context_close(f.runtime, f.a) == NF_OK);
+        uint64_t needed = 99;
+        CHECK(typed->result_read(f.runtime, f.b, result, &output, nullptr, 0, &needed) == NF_OK &&
+              needed == 0);
+        size_t bytes = kind == NF_VALUE_COLOR     ? 4
+                       : kind == NF_VALUE_VECTOR2 ? 8
+                       : kind == NF_VALUE_VECTOR3 ? 12
+                                                  : 16;
+        CHECK(std::memcmp(&output.as, &original.as, bytes) == 0 &&
+              f.stats().retained_payload_bytes == 0);
+        CHECK(typed->result_release(f.runtime, f.b, result) == NF_OK);
+        if (kind != NF_VALUE_COLOR)
+        {
+            const float invalid[4] = {std::numeric_limits<float>::infinity(), 0, 0, 0};
+            std::memcpy(&original.as, invalid, sizeof(invalid));
+            output = value(NF_VALUE_U64);
+            output.as.u64 = 77;
+            CHECK(typed->value_convert(&original, kind, &output) == NF_E_ARGUMENT &&
+                  output.kind == NF_VALUE_U64 && output.as.u64 == 77);
+            const float nan[4] = {0, 0, std::numeric_limits<float>::quiet_NaN(),
+                                  std::numeric_limits<float>::quiet_NaN()};
+            std::memcpy(&original.as, nan, sizeof(nan));
+            if (kind != NF_VALUE_VECTOR2)
+                CHECK(typed->value_convert(&original, kind, &output) == NF_E_ARGUMENT);
+        }
+    }
+    Fixture f;
+    nf_capability capability{sizeof(capability)};
+    CHECK(core->capability_query(f.runtime, span("nf.values.math"), &capability) == NF_OK &&
+          capability.version == 1 && capability.implemented && capability.offline_tested &&
+          !capability.game_tested);
+}
+
 int main()
 {
     if (nf_get_api(1, sizeof(nf_api), &core) != NF_OK)

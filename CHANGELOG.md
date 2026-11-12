@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.17 development SDK
+
+- Add capability-negotiated inline float32 vectors, quaternions and byte colors without changing typed ABI layouts.
+- Add immutable Lua math constructors, component access, equality and exact integer-to-float32 conversion.
+- Ship an original C11 vector-call example and measure inline/structured Lua call workloads with reversible case order.
+
 ## 0.1.16 development SDK
 
 - Add capability-negotiated native/Lua transport for original typed data values, including vectors, enums and nested arrays.

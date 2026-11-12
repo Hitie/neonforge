@@ -436,6 +436,84 @@ TEST(script_data_call_churn_releases_results_and_contexts)
           runtime_stats.subscriptions == 0 && runtime_stats.queued_tasks == 0);
 }
 
+TEST(script_inline_math_values_round_trip_without_json)
+{
+    Fixture f;
+    CHECK(f.load());
+    if (!f.scripts->execute("script.one", R"lua(
+      nf.export('script.vector','vector3',{'vector3'},function(value) return value end)
+      local input=nf.vector3(1,2,3)
+      local result=nf.call('script.vector',input)
+      assert(result.kind=='vector3' and result.x==1 and result.y==2 and result.z==3)
+      local x,y,z=nf.components(result); assert(x==1 and y==2 and z==3)
+      assert(not pcall(function() result.x=9 end))
+      assert(not pcall(nf.vector3,1,2,math.huge))
+      assert(not pcall(nf.call,'script.vector',nf.vector2(1,2)))
+    )lua"))
+        throw std::runtime_error(f.scripts->error());
+    nf_typed_stats stats{sizeof(stats)};
+    CHECK(typed->stats(f.runtime, &stats) == NF_OK && stats.results == 0 &&
+          stats.retained_payload_bytes == 0);
+}
+
+TEST(script_inline_math_integer_conversion_rounds_from_exact_integer)
+{
+    Fixture f;
+    CHECK(f.load());
+    if (!f.scripts->execute("script.one", R"lua(
+      local rounded=nf.vector3(9223371761976868863,0,0)
+      assert(rounded.x==9223371487098961920)
+    )lua"))
+        throw std::runtime_error(f.scripts->error());
+}
+
+TEST(script_inline_math_constructors_components_and_bounds)
+{
+    Fixture f;
+    CHECK(f.load());
+    if (!f.scripts->execute("script.one", R"lua(
+      local v2=nf.vector2(1,2); assert(v2.kind=='vector2' and v2.x==1 and v2.y==2)
+      assert(select('#',nf.components(v2))==2)
+      local v4=nf.vector4(1,2,3,4); assert(v4.kind=='vector4' and v4.w==4)
+      local q=nf.quaternion(1,2,3,4); assert(q.kind=='quaternion' and q.w==4 and q~=v4)
+      local c=nf.color(0,128,255,255); assert(c.kind=='color' and c.r==0 and c.g==128 and c.b==255 and c.a==255)
+      local r,g,b,a=nf.components(c); assert(r==0 and g==128 and b==255 and a==255)
+      assert(c==nf.color(0,128,255,255) and c~=nf.color(1,128,255,255))
+      assert(nf.vector3(-0.0,2,3)==nf.vector3(0.0,2,3))
+      assert(nf.vector3(1,2,3)~=nf.u64('1'))
+      assert(math.abs(nf.vector3(1.1,0,0).x-1.1)<0.000001)
+      assert(nf.vector3(1e-100,0,0).x==0)
+      assert(not pcall(nf.vector2,1))
+      assert(not pcall(nf.vector2,1,2,3))
+      assert(not pcall(nf.vector3,'1',2,3))
+      assert(not pcall(nf.vector3,3.5e38,0,0))
+      assert(not pcall(nf.vector3,0/0,0,0))
+      assert(not pcall(nf.color,0,0,0,256))
+      assert(not pcall(nf.color,0,0,0,1.5))
+      assert(not pcall(nf.components,{}))
+      assert(not pcall(function() return v2.z end))
+      assert(not pcall(function() return c.x end))
+      assert(not pcall(function() return c[''] end))
+      assert(not pcall(function() v4.w=0 end))
+      for _,kind in ipairs({'vector2','vector3','vector4','quaternion','color'}) do
+        nf.export('script.math.'..kind,kind,{kind},function(x) return x end)
+      end
+      assert(nf.call('script.math.vector2',v2)==v2)
+      assert(nf.call('script.math.vector4',v4)==v4)
+      assert(nf.call('script.math.quaternion',q)==q)
+      assert(nf.call('script.math.color',c)==c)
+      local signature=nf.signature('script.math.vector4'); assert(signature.result=='vector4' and signature.arguments[1]=='vector4')
+      assert(not pcall(nf.call,'script.math.vector4',q))
+      for i=1,2000 do assert(nf.call('script.math.vector2',nf.vector2(i,i+1)).y==i+1) end
+    )lua"))
+        throw std::runtime_error(f.scripts->error());
+    nf_typed_stats stats{sizeof(stats)};
+    CHECK(typed->stats(f.runtime, &stats) == NF_OK && stats.results == 0 &&
+          stats.retained_payload_bytes == 0);
+    CHECK(f.scripts->unload("script.one"));
+    CHECK(typed->stats(f.runtime, &stats) == NF_OK && stats.functions == 0 && stats.results == 0);
+}
+
 int main()
 {
     if (nf_get_api(1, sizeof(nf_api), &core) != NF_OK ||

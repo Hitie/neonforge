@@ -5,6 +5,7 @@
 #include "lualib.h"
 #include "manifest.hpp"
 #include "script_data.hpp"
+#include "script_math.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -441,22 +442,23 @@ struct Script
             return luaL_error(L, "%s", e.what());
         }
     }
+    static constexpr const char *kind_names[] = {
+        "void", "bool",    "i64",     "u64",     "f64",        "utf8", "bytes",
+        "data", "vector2", "vector3", "vector4", "quaternion", "color"};
     static uint32_t kind(lua_State *L, int index)
     {
         size_t size = 0;
         const char *text = luaL_checklstring(L, index, &size);
         std::string_view name(text, size);
-        const char *names[] = {"void", "bool", "i64", "u64", "f64", "utf8", "bytes", "data"};
-        for (uint32_t i = 0; i < 8; ++i)
-            if (name == names[i])
+        for (uint32_t i = 0; i < sizeof(kind_names) / sizeof(kind_names[0]); ++i)
+            if (name == kind_names[i])
                 return i;
         luaL_error(L, "unknown value kind");
         return 0;
     }
     static const char *kind_name(uint32_t kind)
     {
-        const char *names[] = {"void", "bool", "i64", "u64", "f64", "utf8", "bytes", "data"};
-        return names[kind];
+        return kind < sizeof(kind_names) / sizeof(kind_names[0]) ? kind_names[kind] : "unavailable";
     }
     static int u64(lua_State *L)
     {
@@ -496,6 +498,13 @@ struct Script
         value.kind = type;
         switch (type)
         {
+        case NF_VALUE_VECTOR2:
+        case NF_VALUE_VECTOR3:
+        case NF_VALUE_VECTOR4:
+        case NF_VALUE_QUATERNION:
+        case NF_VALUE_COLOR:
+            value = script_math::read(L, index, type);
+            break;
         case NF_VALUE_DATA:
             value.as.text = script_data::view(L, index);
             break;
@@ -555,6 +564,13 @@ struct Script
     {
         switch (value.kind)
         {
+        case NF_VALUE_VECTOR2:
+        case NF_VALUE_VECTOR3:
+        case NF_VALUE_VECTOR4:
+        case NF_VALUE_QUATERNION:
+        case NF_VALUE_COLOR:
+            script_math::push(L, value);
+            break;
         case NF_VALUE_DATA:
             script_data::push(L, value.as.text);
             break;
@@ -933,6 +949,7 @@ struct Script
                 lua_pop(L, 1);
                 lua_newtable(L);
                 script_data::install(L);
+                script_math::install(L);
                 for (auto item : {std::pair<const char *, lua_CFunction>{"settings_write",
                                                                          guarded<settings_write>},
                                   {"settings_read", guarded<settings_read>},
@@ -941,6 +958,12 @@ struct Script
                                   {"data_value", guarded<script_data::create>},
                                   {"data_table", guarded<script_data::unpack>},
                                   {"data_json", guarded<script_data::json>},
+                                  {"vector2", guarded<script_math::vector2>},
+                                  {"vector3", guarded<script_math::vector3>},
+                                  {"vector4", guarded<script_math::vector4>},
+                                  {"quaternion", guarded<script_math::quaternion>},
+                                  {"color", guarded<script_math::color>},
+                                  {"components", guarded<script_math::components>},
                                   {"call", guarded<call>},
                                   {"signature", guarded<signature>},
                                   {"export", guarded<export_function>},

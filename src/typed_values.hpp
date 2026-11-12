@@ -12,7 +12,7 @@ namespace nf
 inline constexpr uint64_t value_payload_limit = 1048576;
 inline bool valid_value(const nf_value &v)
 {
-    if (v.struct_size != sizeof(v) || v.kind > NF_VALUE_DATA)
+    if (v.struct_size != sizeof(v) || v.kind > NF_VALUE_COLOR)
         return false;
     switch (v.kind)
     {
@@ -20,6 +20,17 @@ inline bool valid_value(const nf_value &v)
         return v.as.boolean <= 1;
     case NF_VALUE_F64:
         return std::isfinite(v.as.f64);
+    case NF_VALUE_VECTOR2:
+        return std::isfinite(v.as.vector2.x) && std::isfinite(v.as.vector2.y);
+    case NF_VALUE_VECTOR3:
+        return std::isfinite(v.as.vector3.x) && std::isfinite(v.as.vector3.y) &&
+               std::isfinite(v.as.vector3.z);
+    case NF_VALUE_VECTOR4:
+        return std::isfinite(v.as.vector4.x) && std::isfinite(v.as.vector4.y) &&
+               std::isfinite(v.as.vector4.z) && std::isfinite(v.as.vector4.w);
+    case NF_VALUE_QUATERNION:
+        return std::isfinite(v.as.quaternion.x) && std::isfinite(v.as.quaternion.y) &&
+               std::isfinite(v.as.quaternion.z) && std::isfinite(v.as.quaternion.w);
     case NF_VALUE_UTF8:
         return v.as.text.size <= value_payload_limit && (v.as.text.data || !v.as.text.size) &&
                valid_utf8(
@@ -56,7 +67,7 @@ inline bool exact_double_integer(uint64_t magnitude)
 inline nf_status convert_value_impl(const nf_value *input, uint32_t target, nf_value *output)
 {
     if (!input || !output || output->struct_size != sizeof(*output) || !valid_value(*input) ||
-        target > NF_VALUE_DATA)
+        target > NF_VALUE_COLOR)
         return NF_E_ARGUMENT;
     auto converted = *input;
     if (input->kind == target)

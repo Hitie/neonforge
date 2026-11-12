@@ -1,3 +1,4 @@
+assert(nf.call('demo.lua.vector', nf.vector3(1,2,3)).z == 3)
 local structured = nf.data_value({type='array',element={type='vector3'},value={{type='vector3',value={1,2,3}}}})
 assert(nf.data_table(nf.call('demo.lua.data', structured)).value[1].value[3] == 3)
 local answer = nf.call('demo.lua.add', 20, 22)

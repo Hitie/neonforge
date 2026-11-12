@@ -1,6 +1,6 @@
 # Capability and evidence status
 
-Development SDK 0.1.16. The full project remains unfinished.
+Development SDK 0.1.17. The full project remains unfinished.
 
 | Area | Current state |
 | --- | --- |
@@ -10,6 +10,7 @@ Development SDK 0.1.16. The full project remains unfinished.
 | Native worker jobs, cancellation and creating-thread completions | Implemented and tested outside the game; see [worker jobs](worker-jobs.md) |
 | Typed values, function signatures and native invocation | Implemented and tested outside the game; see [typed-calls.md](typed-calls.md) |
 | Native/Lua structured value transport | Capability-negotiated typed arrays, vectors and original data descriptors; see [structured values](compound-values.md) |
+| Native/Lua inline math transport | Capability-negotiated float32 vectors, quaternions and byte colors; see [inline math](math-values.md) |
 | Settings, structured logs and mod metrics | Implemented and tested outside the game |
 | Indexed events, direct task cancellation and real-DLL benchmarks | Implemented and tested outside the game; see performance.md |
 | Package receipts, preservation, named profiles and interruption recovery | Implemented and tested on offline Windows fixtures, including process-kill/recovery tests; power-loss and game deployment qualification pending; see [package profiles](package-profiles.md) |

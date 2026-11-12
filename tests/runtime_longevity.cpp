@@ -69,7 +69,9 @@ TEST(repeated_owner_churn_releases_all_runtime_resources)
     unsigned events = 0, tasks = 0;
     for (size_t round = 0; round < rounds; ++round)
     {
-        uint32_t kind = round % 2 ? NF_VALUE_DATA : NF_VALUE_UTF8;
+        uint32_t kind = round % 3 == 0   ? NF_VALUE_UTF8
+                        : round % 3 == 1 ? NF_VALUE_DATA
+                                         : NF_VALUE_VECTOR3;
         nf_signature signature{sizeof(signature), kind, 1, 0, &kind};
         const std::string payload = kind == NF_VALUE_DATA ? R"({"type":"vector3","value":[1,2,3]})"
                                                           : std::string("owned\0payload", 13);
@@ -103,7 +105,10 @@ TEST(repeated_owner_churn_releases_all_runtime_resources)
         nf_value value{};
         value.struct_size = sizeof(value);
         value.kind = kind;
-        value.as.text = text(payload);
+        if (kind == NF_VALUE_VECTOR3)
+            value.as.vector3 = {1, 2, 3};
+        else
+            value.as.text = text(payload);
         CHECK(typed->function_invoke(runtime, caller, function, &value, 1, &result) == NF_OK);
         const uint64_t service_table = 42;
         CHECK(core->service_publish(runtime, provider, text("longevity.service"), 1, &service_table,
@@ -145,8 +150,13 @@ TEST(repeated_owner_churn_releases_all_runtime_resources)
         char buffer[64]{};
         CHECK(typed->result_read(runtime, caller, result, &read, buffer, sizeof(buffer), &needed) ==
               NF_OK);
-        CHECK(read.kind == kind && read.as.text.size == payload.size() &&
-              std::memcmp(read.as.text.data, payload.data(), payload.size()) == 0);
+        CHECK(read.kind == kind);
+        if (kind == NF_VALUE_VECTOR3)
+            CHECK(needed == 0 && read.as.vector3.x == 1 && read.as.vector3.y == 2 &&
+                  read.as.vector3.z == 3);
+        else
+            CHECK(read.as.text.size == payload.size() &&
+                  std::memcmp(read.as.text.data, payload.data(), payload.size()) == 0);
         CHECK(core->context_close(runtime, caller) == NF_OK);
         CHECK(core->context_release(runtime, caller) == NF_OK);
         CHECK(core->context_release(runtime, provider) == NF_OK);

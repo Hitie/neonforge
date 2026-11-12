@@ -23,6 +23,8 @@ Set `struct_size` to `sizeof(nf_value)` and use the union member matching its ki
 
 Kind `NF_VALUE_DATA` uses `as.text` for a validated original data descriptor, including typed arrays and vectors. Query `nf.values.data` version 1 before using it; the existing typed table layout/version stays the same. Data result reads and retained-byte accounting follow the text contract. See [structured values](compound-values.md) for descriptor limits, native examples and Lua construction.
 
+Inline vector2/3/4, quaternion and color kinds require `nf.values.math` version 1. Float32 components and byte colors fit inside the existing union, need no result buffer and add no retained payload bytes. See [inline math](math-values.md) for layouts, validation and Lua constructors.
+
 ## Functions
 
 Runtime-unique names use lower-case dotted identifiers, at most 128 bytes. Limits are 4,096 functions and 32 arguments per function. Set the exact signature size and zero reserved field; void is result-only. Registration copies names and argument kinds. Callback code and user storage must remain valid while calls can execute.

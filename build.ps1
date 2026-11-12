@@ -32,7 +32,7 @@ try {
   $luaObjects=@($luaSources | ForEach-Object { $_.BaseName+'.obj' })
   & ($bin+'\lib.exe') '/nologo' '/OUT:nf_lua.lib' @luaObjects
   if($LASTEXITCODE){exit $LASTEXITCODE}
-  & ($bin+'\cl.exe') @common '/c' ($PSScriptRoot+'\src\script_host.cpp') ($PSScriptRoot+'\src\script_data.cpp')
+  & ($bin+'\cl.exe') @common '/c' ($PSScriptRoot+'\src\script_host.cpp') ($PSScriptRoot+'\src\script_data.cpp') ($PSScriptRoot+'\src\script_math.cpp')
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\src\json.cpp') ($PSScriptRoot+'\src\manifest.cpp') ($PSScriptRoot+'\tests\package_tests.cpp') '/Fe:nf_package_tests.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
@@ -90,15 +90,17 @@ try {
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @ccommon '/std:c11' ($PSScriptRoot+'\examples\native\data_values.c') 'NeonForge.Core.lib' '/Fo:nf_data_values_example.obj' '/Fe:nf_data_values_example.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @ccommon '/std:c11' ($PSScriptRoot+'\examples\native\math_values.c') 'NeonForge.Core.lib' '/Fo:nf_math_values_example.obj' '/Fe:nf_math_values_example.exe'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\event_routes_test.cpp') '/Fe:nf_event_routes_tests.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common '/DNF_BENCHMARK_RELEASE' ($PSScriptRoot+'\benchmarks\runtime_benchmark.cpp') ($PSScriptRoot+'\src\json.cpp') '/Fe:nf_benchmark.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
-  & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\script_tests.cpp') 'script_host.obj' 'script_data.obj' 'data_values.obj' 'json.obj' 'manifest.obj' 'nf_lua.lib' 'NeonForge.Core.lib' '/Fe:nf_script_tests.exe'
+  & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\script_tests.cpp') 'script_host.obj' 'script_data.obj' 'script_math.obj' 'data_values.obj' 'json.obj' 'manifest.obj' 'nf_lua.lib' 'NeonForge.Core.lib' '/Fe:nf_script_tests.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
-  & ($bin+'\cl.exe') @common ($PSScriptRoot+'\benchmarks\script_benchmark.cpp') 'script_host.obj' 'script_data.obj' 'data_values.obj' 'json.obj' 'manifest.obj' 'nf_lua.lib' 'NeonForge.Core.lib' '/Fe:nf_script_benchmark.exe'
+  & ($bin+'\cl.exe') @common ($PSScriptRoot+'\benchmarks\script_benchmark.cpp') 'script_host.obj' 'script_data.obj' 'script_math.obj' 'data_values.obj' 'json.obj' 'manifest.obj' 'nf_lua.lib' 'NeonForge.Core.lib' '/Fe:nf_script_benchmark.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
-  & ($bin+'\cl.exe') @common ($PSScriptRoot+'\src\host.cpp') ($PSScriptRoot+'\src\json.cpp') ($PSScriptRoot+'\src\manifest.cpp') 'script_host.obj' 'script_data.obj' 'data_values.obj' 'nf_lua.lib' '/Fe:neonforge.exe'
+  & ($bin+'\cl.exe') @common ($PSScriptRoot+'\src\host.cpp') ($PSScriptRoot+'\src\json.cpp') ($PSScriptRoot+'\src\manifest.cpp') 'script_host.obj' 'script_data.obj' 'script_math.obj' 'data_values.obj' 'nf_lua.lib' '/Fe:neonforge.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @ccommon '/std:c11' '/LD' ($PSScriptRoot+'\examples\native\provider.c') '/Fe:nf_example.dll'
   if($LASTEXITCODE){exit $LASTEXITCODE}
@@ -148,6 +150,7 @@ try {
     & .\nf_runtime_longevity.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_typed_example.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_data_values_example.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
+    & .\nf_math_values_example.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_event_routes_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_plugin_abi_test.exe .\nf_example.dll .\nf_consumer.dll .\nf_generated.dll;if($LASTEXITCODE){exit $LASTEXITCODE}
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\host_integration.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
