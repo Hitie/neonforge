@@ -85,7 +85,7 @@ class UnwindTests(unittest.TestCase):
         kernel.RtlLookupFunctionEntry.restype=ctypes.POINTER(RuntimeFunction)
         image=BUILD/'NeonForge.Core.dll';module=kernel.LoadLibraryExW(str(image),None,0x1100);self.assertTrue(module)
         try:
-            for name in (b'nf_get_api',b'nf_get_jobs_api',b'nf_get_typed_api'):
+            for name in (b'nf_get_api',b'nf_get_jobs_api',b'nf_get_typed_api',b'nf_get_session_api'):
                 address=kernel.GetProcAddress(module,name);self.assertTrue(address)
                 base=ctypes.c_uint64();entry=kernel.RtlLookupFunctionEntry(address,ctypes.byref(base),None)
                 self.assertTrue(entry);self.assertEqual(base.value,module)

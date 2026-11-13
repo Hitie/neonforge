@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.28 development SDK
+
+- Add a separately negotiated native session API with controller-owned generations and scoped contexts.
+- Cancel scoped work without waiting for running workers; retain busy callbacks and provider leases until cleanup can finish.
+- Drain standalone sessions before plugin stop and retain native modules when shutdown cannot prove safety.
+- Prevent Core handle allocation from wrapping and ship an original C session example.
+
 ## 0.1.27 development SDK
 
 - Add bounded ordinary import/IAT and ABS/DIR64 relocation inspection.

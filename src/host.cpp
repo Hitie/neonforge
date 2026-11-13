@@ -8,6 +8,8 @@
 #include <memory>
 #include <neonforge/api.h>
 #include <neonforge/jobs.h>
+#include <neonforge/session.h>
+#include <thread>
 #include <windows.h>
 
 namespace
@@ -201,6 +203,11 @@ int run(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order,
     const nf_jobs_api *jobs = nullptr;
     check(reinterpret_cast<GetJobs>(core.symbol("nf_get_jobs_api"))(1, sizeof(nf_jobs_api), &jobs),
           "worker ABI negotiation");
+    using GetSession = nf_status(NF_CALL *)(uint32_t, uint32_t, const nf_session_api **);
+    const nf_session_api *sessions = nullptr;
+    check(reinterpret_cast<GetSession>(core.symbol("nf_get_session_api"))(
+              NF_SESSION_ABI_VERSION, sizeof(nf_session_api), &sessions),
+          "session ABI negotiation");
     if (profile)
         profile->next("core_load", phase);
     auto root = utf8(std::filesystem::absolute(data));
@@ -213,10 +220,14 @@ int run(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order,
     nf_context host = 0;
     std::string failure;
     uint32_t started = 0;
+    nf_token controller = 0;
+    uint64_t generation = 0;
     if (profile)
         profile->next("runtime_create", phase);
     try
     {
+        check(sessions->claim(r, &controller), "session controller", a, r);
+        check(sessions->begin(r, controller, &generation), "session begin", a, r);
         check(a->context_create(r, span("org.neonforge.host"), &host), "host context", a, r);
         for (auto i : order)
         {
@@ -299,6 +310,7 @@ int run(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order,
     if (profile)
         phase = ProfileClock::now();
     bool clean = true;
+    auto session_status = controller ? sessions->end(r, controller) : NF_OK;
     for (auto &m : loaded)
     {
         auto status = m.context ? a->context_close(r, m.context) : NF_OK;
@@ -310,9 +322,22 @@ int run(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order,
     }
     if (host)
         a->context_close(r, host);
+    auto session_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    while (session_status == NF_E_BUSY && std::chrono::steady_clock::now() < session_deadline)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        session_status = sessions->end(r, controller);
+    }
+    const bool session_drained = session_status == NF_OK;
+    if (!session_drained)
+    {
+        clean = false;
+        if (failure.empty())
+            failure = "session cleanup did not drain";
+    }
     for (auto i = loaded.rbegin(); i != loaded.rend(); ++i)
     {
-        if (!i->closed)
+        if (!i->closed || !session_drained)
             continue;
         if (path(i->manifest->entry).extension() == L".lua")
         {
@@ -335,6 +360,8 @@ int run(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order,
         }
     }
     scripts.reset();
+    if (controller && session_drained && sessions->release(r, controller) != NF_OK)
+        clean = false;
     for (auto &m : loaded)
         if (m.context && a->context_release(r, m.context) != NF_OK)
             clean = false;
@@ -348,7 +375,7 @@ int run(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order,
         clean = false;
     nf::Json::Object report;
     report.emplace("product", nf::Json(std::string("NEONFORGE Core")));
-    report.emplace("version", nf::Json(std::string("0.1.27-dev.1")));
+    report.emplace("version", nf::Json(std::string("0.1.28-dev.1")));
     report.emplace("mode", nf::Json(std::string("standalone; engine services unavailable")));
     report.emplace("started", nf::Json(static_cast<double>(started)));
     report.emplace("load_order", order_json(mods, order));
@@ -411,7 +438,7 @@ int wmain(int argc, wchar_t **wide)
             args.push_back(utf8(std::filesystem::path(wide[i])));
         if (argc == 2 && args[1] == "--version")
         {
-            std::cout << "NEONFORGE Core 0.1.27-dev.1 (standalone SDK candidate)\n";
+            std::cout << "NEONFORGE Core 0.1.28-dev.1 (standalone SDK candidate)\n";
             return 0;
         }
         if (argc == 2 && args[1] == "capabilities")

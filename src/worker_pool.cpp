@@ -130,6 +130,25 @@ nf_status WorkerPool::cancel(nf_context owner, nf_token id)
     erase(entry);
     return NF_OK;
 }
+void WorkerPool::request_close(nf_context owner)
+{
+    std::lock_guard lock(mutex_);
+    for (auto &[id, job] : jobs_)
+    {
+        (void)id;
+        if (job->owner == owner)
+            job->cancellation.requested.store(true);
+    }
+    std::erase_if(queue_, [&](auto id) { return jobs_.at(id)->owner == owner; });
+    for (auto entry = jobs_.begin(); entry != jobs_.end();)
+        if (entry->second->owner == owner && entry->second->state != WorkerJob::State::running)
+        {
+            auto old = entry++;
+            erase(old);
+        }
+        else
+            ++entry;
+}
 void WorkerPool::close(nf_context owner)
 {
     std::unique_lock lock(mutex_);

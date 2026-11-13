@@ -1,5 +1,7 @@
 # Native background jobs
 
+For work that belongs to a standalone session, create its owner through the [session API](sessions.md). Session end requests cancellation across scoped owners without waiting, suppresses pending completions and requires busy contexts to drain before the next generation. Ordinary context closing and explicit job cancellation retain synchronous worker-drain behavior.
+
 Include `neonforge/jobs.h` and negotiate `nf_get_jobs_api(NF_JOBS_ABI_VERSION, sizeof(nf_jobs_api), &jobs)`. The original C ABI and typed API keep their layouts. `nf.jobs` version 1 reports standalone implementation and offline testing; game testing remains false. Lua does not expose this extension.
 
 Run `runtime/nf_jobs_example.exe` from the extracted SDK for the original C example. It copies an input value, computes on a worker, then delivers the result on the creating thread. Source is `examples/native/worker_jobs.c`; use C11 and link `lib/NeonForge.Core.lib` with `runtime/NeonForge.Core.dll` available beside the executable.

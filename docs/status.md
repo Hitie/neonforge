@@ -1,12 +1,13 @@
 # Capability and evidence status
 
-Development SDK 0.1.27. The full project remains unfinished.
+Development SDK 0.1.28. The full project remains unfinished.
 
 | Area | Current state |
 | --- | --- |
 | Native standalone host and C/C++ SDK | Implemented and tested outside the game |
 | Manifests, dependency graph, capability preflight | Implemented and tested outside the game |
 | Context/event/task/service ownership | Implemented and tested outside the game |
+| Standalone session generations and scoped contexts | Negotiated native table, nonblocking cancellation/drain and real DLL shutdown fixtures; game-session observation remains unavailable; see [sessions](sessions.md) |
 | Native worker jobs, cancellation and creating-thread completions | Implemented and tested outside the game; see [worker jobs](worker-jobs.md) |
 | Typed values, function signatures and native invocation | Implemented and tested outside the game; see [typed-calls.md](typed-calls.md) |
 | Native/Lua structured value transport | Capability-negotiated typed arrays, vectors and original data descriptors; see [structured values](compound-values.md) |

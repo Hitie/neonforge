@@ -43,18 +43,24 @@
         "sources": [
           "src/kernel.cpp",
           "src/typed_values.hpp",
-          "include/neonforge/typed.h"
+          "include/neonforge/typed.h",
+          "include/neonforge/session.h",
+          "src/identity_source.hpp"
         ],
         "tests": [
           "typed_behavior",
           "typed_example",
           "data_values_example",
-          "math_values_example"
+          "math_values_example",
+          "session_behavior",
+          "session_example",
+          "session_host_behavior"
         ],
         "docs": [
           "docs/typed-calls.md",
           "docs/compound-values.md",
-          "docs/math-values.md"
+          "docs/math-values.md",
+          "docs/sessions.md"
         ]
       },
       "integration": {
@@ -90,17 +96,24 @@
       "title": "Plugin lifecycle and engine-ready stages",
       "offline": {
         "state": "partial",
-        "scope": "Standalone startup/frame/shutdown ordering only; allocator/RTTI/session stages pending.",
+        "scope": "Standalone startup/frame/shutdown and controller-driven owned session generations, nonblocking cancellation/drain and safe native shutdown; engine allocator/RTTI stages and real game-session routing pending.",
         "sources": [
           "src/bootstrap.cpp",
-          "include/neonforge/bootstrap.h"
+          "include/neonforge/bootstrap.h",
+          "include/neonforge/session.h",
+          "src/kernel.cpp",
+          "src/identity_source.hpp"
         ],
         "tests": [
           "bootstrap_behavior",
-          "bootstrap_example"
+          "bootstrap_example",
+          "session_behavior",
+          "session_example",
+          "session_host_behavior"
         ],
         "docs": [
-          "docs/bootstrap-harness.md"
+          "docs/bootstrap-harness.md",
+          "docs/sessions.md"
         ]
       },
       "integration": {
@@ -232,19 +245,25 @@
       "title": "Thread dispatch, async jobs and cancellation",
       "offline": {
         "state": "partial",
-        "scope": "Owned workers and creating-thread completions/cancellation; engine-thread/session routing pending.",
+        "scope": "Owned workers and creating-thread completions/cancellation, including standalone session-bound work and busy drain; engine-thread and real game-session routing pending.",
         "sources": [
           "src/worker_pool.cpp",
           "src/kernel.cpp",
-          "include/neonforge/jobs.h"
+          "include/neonforge/jobs.h",
+          "include/neonforge/session.h",
+          "src/identity_source.hpp"
         ],
         "tests": [
           "jobs_behavior",
           "jobs_host_behavior",
-          "runtime_longevity"
+          "runtime_longevity",
+          "session_behavior",
+          "session_example",
+          "session_host_behavior"
         ],
         "docs": [
-          "docs/worker-jobs.md"
+          "docs/worker-jobs.md",
+          "docs/sessions.md"
         ]
       },
       "integration": {

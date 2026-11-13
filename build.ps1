@@ -108,6 +108,16 @@ try {
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\jobs_tests.cpp') 'NeonForge.Core.lib' '/Fe:nf_jobs_tests.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\session_tests.cpp') 'NeonForge.Core.lib' '/Fe:nf_session_tests.exe'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @ccommon '/std:c11' ($PSScriptRoot+'\examples\native\session_cycle.c') 'NeonForge.Core.lib' '/Fe:nf_session_example.exe'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @ccommon '/std:c11' '/LD' ($PSScriptRoot+'\tests\session_plugin.c') 'NeonForge.Core.lib' '/Fe:nf_session_plugin.dll'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @ccommon '/std:c11' '/LD' '/DNF_SESSION_FAIL_START' ($PSScriptRoot+'\tests\session_plugin.c') 'NeonForge.Core.lib' '/Fe:nf_session_partial_plugin.dll'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @ccommon '/std:c11' '/LD' '/DNF_SESSION_HELD_WORKER' ($PSScriptRoot+'\tests\session_plugin.c') 'NeonForge.Core.lib' '/Fe:nf_session_held_plugin.dll'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @ccommon '/std:c11' ($PSScriptRoot+'\examples\native\worker_jobs.c') 'NeonForge.Core.lib' '/Fe:nf_jobs_example.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\kernel_tests.cpp') 'NeonForge.Core.lib' '/Fe:nf_kernel_tests.exe'
@@ -180,6 +190,9 @@ try {
     & .\nf_bootstrap_harness.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\bootstrap_cli_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_jobs_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
+    & .\nf_session_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
+    & .\nf_session_example.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
+    & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\session_host_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_jobs_example.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\jobs_host_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_script_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}

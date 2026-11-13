@@ -53,6 +53,7 @@ class WorkerPool
     nf_status submit(nf_token, nf_context, nf_job_work_fn, nf_job_complete_fn, void *, nf_bytes,
                      uint64_t);
     nf_status cancel(nf_context, nf_token);
+    void request_close(nf_context);
     void close(nf_context);
     std::vector<nf_token> ready(uint32_t);
     std::shared_ptr<WorkerJob> take(nf_token);

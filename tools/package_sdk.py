@@ -7,8 +7,8 @@ import struct
 import zipfile
 from pathlib import Path
 
-VERSION = '0.1.27-dev.1'
-REQUIRED_BINARIES = ('neonforge.exe', 'NeonForge.Core.dll', 'NeonForge.Bootstrap.dll', 'NeonForge.Window.dll', 'nf_window_host.exe', 'nf_bootstrap_harness.exe', 'nf_console.exe', 'nf_example.dll', 'nf_consumer.dll', 'nf_winmm_probe.exe', 'nf_benchmark.exe', 'nf_typed_example.exe', 'nf_data_values_example.exe', 'nf_math_values_example.exe', 'nf_jobs_example.exe', 'nf_script_benchmark.exe', 'nf_data.exe', 'nf_resources.exe', 'nf_compiler.exe', 'nf_image.exe')
+VERSION = '0.1.28-dev.1'
+REQUIRED_BINARIES = ('neonforge.exe', 'NeonForge.Core.dll', 'NeonForge.Bootstrap.dll', 'NeonForge.Window.dll', 'nf_window_host.exe', 'nf_bootstrap_harness.exe', 'nf_console.exe', 'nf_example.dll', 'nf_consumer.dll', 'nf_winmm_probe.exe', 'nf_benchmark.exe', 'nf_typed_example.exe', 'nf_data_values_example.exe', 'nf_math_values_example.exe', 'nf_jobs_example.exe', 'nf_script_benchmark.exe', 'nf_data.exe', 'nf_resources.exe', 'nf_compiler.exe', 'nf_image.exe', 'nf_session_example.exe')
 IMPORT_LIBRARIES = ('NeonForge.Core.lib', 'NeonForge.Bootstrap.lib', 'NeonForge.Image.lib')
 ROOT_FILES = {'.gitattributes', '.clang-format', '.gitignore', 'CMakeLists.txt', 'build.ps1', 'README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'CONTRIBUTING.md', 'SECURITY.md', '.github/CODEOWNERS', 'benchmarks/results/baseline.json', 'benchmarks/results/candidate.json'}
 DIRECTORIES = {
@@ -168,6 +168,7 @@ def build_distributions(source, build, output):
         'runtime/nf_data_values_example.exe': binaries['nf_data_values_example.exe'],
         'runtime/nf_math_values_example.exe': binaries['nf_math_values_example.exe'],
         'runtime/nf_jobs_example.exe': binaries['nf_jobs_example.exe'],
+        'runtime/nf_session_example.exe': binaries['nf_session_example.exe'],
         'runtime/nf_script_benchmark.exe': binaries['nf_script_benchmark.exe'],
         'runtime/nf_data.exe': binaries['nf_data.exe'],
         'runtime/nf_resources.exe': binaries['nf_resources.exe'],
@@ -210,6 +211,8 @@ Use --profile on standalone host runs for opt-in phase counters. Run python tool
 Run-Typed-Demo.cmd demonstrates signature lookup and typed native invocation from C, preserving its result under data/typed-demo/. See docs/typed-calls.md for ownership, limits and build instructions using lib/NeonForge.Core.lib.
 
 Run runtime/nf_jobs_example.exe for copied worker input and creating-thread completion through the negotiated jobs API. See docs/worker-jobs.md. Background work remains independent of game threads and engine services.
+
+Run runtime/nf_session_example.exe for two original standalone session generations, scoped context expiration and cancellation of pending work. See docs/sessions.md and examples/native/session_cycle.c. Busy callbacks, workers and external service leases must drain before the next generation; this is not a game-session observer.
 
 Run runtime/nf_bootstrap_harness.exe for the original offline surrogate and callback-slot adapter. It verifies startup, frame routing, restoration and runtime release. See docs/bootstrap-harness.md. This is not a Cyberpunk loader or a machine-code hook implementation.
 

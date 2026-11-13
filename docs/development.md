@@ -1,5 +1,7 @@
 # Build and verification
 
+Standalone session tests cover controller identity, generation cleanup, pinned providers, executing callbacks and nonblocking worker cancellation. Real DLL fixtures cover partial startup and refusal to unload a held worker; extracted-SDK tests rebuild the C session example. See [sessions](sessions.md).
+
 Target: Windows x64, C++20. The source includes both a conventional CMake build and a direct-MSVC script for the tested local environment. No game SDK headers are needed for the current standalone runtime.
 
 ## CMake

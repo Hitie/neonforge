@@ -21,6 +21,27 @@ spec.loader.exec_module(package_sdk)
 
 
 class DistributionTests(unittest.TestCase):
+    def test_extracted_sdk_session_cycle_and_recompiled_c_client(self):
+        result=package_sdk.build_distributions(SOURCE,BUILD,self.root/'dist')
+        with zipfile.ZipFile(self.root/'dist'/result['sdk']['name']) as archive:archive.extractall(self.root/'session-sdk')
+        sdk=next((self.root/'session-sdk').iterdir())
+        self.assertTrue((sdk/'include/neonforge/session.h').is_file())
+        self.assertTrue((sdk/'docs/sessions.md').is_file())
+        expected={'generations':2,'callbacks':1,'cancelled_pending_tasks':1,'remaining_contexts':0,'activation_authorized':False,'engine_adapter_ready':False,'game_tested':False}
+        def exercise(binary,directory):
+            run=subprocess.run([str(binary)],cwd=directory,capture_output=True,timeout=15)
+            self.assertEqual(run.returncode,0,run.stdout+run.stderr)
+            self.assertEqual(json.loads(run.stdout),expected)
+        exercise(sdk/'runtime/nf_session_example.exe',sdk)
+        project=self.root/'session-client';project.mkdir()
+        (project/'CMakeLists.txt').write_text('cmake_minimum_required(VERSION 3.25)\nproject(SessionClient LANGUAGES C)\nset(CMAKE_C_STANDARD 11)\nset(CMAKE_C_STANDARD_REQUIRED ON)\nadd_executable(session_client "'+(sdk/'examples/native/session_cycle.c').as_posix()+'")\ntarget_include_directories(session_client PRIVATE "'+(sdk/'include').as_posix()+'")\ntarget_link_libraries(session_client PRIVATE "'+(sdk/'lib/NeonForge.Core.lib').as_posix()+'")\n')
+        for command in (['cmake','-S',str(project),'-B',str(project/'build'),'-A','x64'],['cmake','--build',str(project/'build'),'--config','Release']):
+            built=subprocess.run(command,capture_output=True,timeout=120)
+            self.assertEqual(built.returncode,0,built.stdout+built.stderr)
+        binary=project/'build/Release/session_client.exe'
+        shutil.copy2(sdk/'runtime/NeonForge.Core.dll',binary.parent/'NeonForge.Core.dll')
+        exercise(binary,project)
+
     def test_extracted_sdk_linkage_inspector_and_native_consumer(self):
         result=package_sdk.build_distributions(SOURCE,BUILD,self.root/'dist')
         with zipfile.ZipFile(self.root/'dist'/result['sdk']['name']) as archive:archive.extractall(self.root/'linkage-sdk')

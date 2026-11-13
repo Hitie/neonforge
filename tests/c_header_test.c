@@ -1,6 +1,9 @@
 #include <neonforge/api.h>
 #include <neonforge/bootstrap.h>
 #include <neonforge/jobs.h>
+#include <neonforge/session.h>
+_Static_assert(sizeof(nf_session_api) == 56, "session table ABI width");
+_Static_assert(sizeof(nf_session_info) == 24, "session info ABI width");
 _Static_assert(sizeof(nf_bootstrap_api) == 64, "bootstrap table ABI width");
 _Static_assert(sizeof(nf_bootstrap_info) == 48, "bootstrap info ABI width");
 #include <neonforge/typed.h>
