@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(NeonForge VERSION 0.1.26 LANGUAGES C CXX)
+project(NeonForge VERSION 0.1.27 LANGUAGES C CXX)
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
   message(FATAL_ERROR "NEONFORGE currently targets Windows x64 only")
 endif()

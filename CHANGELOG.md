@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.27 development SDK
+
+- Add bounded ordinary import/IAT and ABS/DIR64 relocation inspection.
+- Check terminated tables, reserved bits, shared names, aliases, exact count limits and overlapping targets.
+- Refuse bound/delay imports and unsupported relocation types explicitly.
+- Ship owned lookup helpers and an original synthetic consumer, with no dependency loading or relocation writes.
+
 ## 0.1.26 development SDK
 
 - Add bounded x64 v1 runtime-function and chained-unwind metadata inspection.

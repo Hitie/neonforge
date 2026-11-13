@@ -20,7 +20,12 @@ struct ImportSlot
     uint16_t hint{}, ordinal{};
     bool by_ordinal{};
 };
-struct BaseRelocation { uint32_t rva{}; uint16_t type = 10; uint8_t width = 8; };
+struct BaseRelocation
+{
+    uint32_t rva{};
+    uint16_t type = 10;
+    uint8_t width = 8;
+};
 class LinkageTable;
 LinkageTable parse_linkage(std::span<const uint8_t> bytes);
 // Owned static metadata; no dependency resolution or relocation execution.
@@ -38,6 +43,7 @@ class LinkageTable
     bool has_import_directory() const noexcept { return imports_present_; }
     bool has_relocation_directory() const noexcept { return relocs_present_; }
     bool has_iat_directory() const noexcept { return iat_present_; }
+
   private:
     LinkageTable() = default;
     friend LinkageTable parse_linkage(std::span<const uint8_t>);

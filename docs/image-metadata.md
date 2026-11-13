@@ -19,6 +19,8 @@ Use [`unwind <offline-image> [--rva <decimal>]`](unwind-metadata.md) for explici
 
 ## Range rules
 
+Use [`linkage <offline-image> [--rva <decimal>]`](linkage-metadata.md) for ordinary unbound import/IAT and ABS/DIR64 structure checks. Dependency loading/resolution and relocation writes remain disabled; default reports omit module and symbol names.
+
 Files are limited to 512 MiB and 96 sections. The parser checks DOS/PE headers, the AMD64/PE32+ executable flags, optional-header/directory bounds, alignment, section-table coverage and nonoverlapping raw/virtual ranges. It reads explicit little-endian fields with checked bounds, rather than casting input bytes into native structures. It validates the section/export subset, not every PE directory or the complete Windows loader contract.
 
 `locate(rva, length)` requires a nonempty span wholly inside the declared headers or one section. Results distinguish headers, file-backed code/data, virtual zero-fill and spans crossing from file bytes into zero-fill. Zero-fill and mixed spans have no file offset. Raw alignment padding beyond a positive `VirtualSize` is excluded from addressable evidence. A zero `VirtualSize` uses the declared raw size. `code_span` additionally requires executable, nonwritable, completely file-backed bytes. An executable/writable section can be described, but cannot satisfy that code-span requirement.

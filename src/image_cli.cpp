@@ -5,8 +5,8 @@
 #include <iostream>
 #include <limits>
 #include <neonforge/image.hpp>
-#include <neonforge/unwind.hpp>
 #include <neonforge/linkage.hpp>
+#include <neonforge/unwind.hpp>
 
 namespace
 {
@@ -135,43 +135,67 @@ int unwind_command(int argc, wchar_t **argv)
 }
 int linkage_command(int argc, wchar_t **argv)
 {
-    if (argc != 3 && argc != 5) throw Error("image_arguments");
+    if (argc != 3 && argc != 5)
+        throw Error("image_arguments");
     std::optional<uint32_t> query;
     if (argc == 5)
     {
-        if (std::wstring_view(argv[3]) != L"--rva") throw Error("image_arguments");
+        if (std::wstring_view(argv[3]) != L"--rva")
+            throw Error("image_arguments");
         query = number(argv[4]);
     }
-    const auto bytes = read_file(argv[2]); const auto table = parse_linkage(bytes);
+    const auto bytes = read_file(argv[2]);
+    const auto table = parse_linkage(bytes);
     auto report = flags();
-    const bool present = table.has_import_directory() || table.has_relocation_directory() || table.has_iat_directory();
+    const bool present = table.has_import_directory() || table.has_relocation_directory() ||
+                         table.has_iat_directory();
     report["status"] = Json(std::string(present ? "static_linkage_metadata" : "linkage_absent"));
-    report["file_sha256"] = Json(digest(bytes)); report["module_count"] = num(table.modules().size());
-    report["import_count"] = num(table.imports().size()); report["relocation_count"] = num(table.relocations().size());
-    report["relocation_blocks"] = num(table.relocation_blocks()); report["absolute_padding"] = num(table.absolute_padding());
-    report["metadata_bytes"] = num(table.metadata_bytes()); report["iat_directory_present"] = Json(table.has_iat_directory());
-    report["imports_resolved"] = Json(false); report["relocations_applied"] = Json(false);
-    uint32_t ordinal = 0; for (const auto &slot : table.imports()) ordinal += slot.by_ordinal;
-    report["ordinal_imports"] = num(ordinal); report["named_imports"] = num(table.imports().size() - ordinal);
+    report["file_sha256"] = Json(digest(bytes));
+    report["module_count"] = num(table.modules().size());
+    report["import_count"] = num(table.imports().size());
+    report["relocation_count"] = num(table.relocations().size());
+    report["relocation_blocks"] = num(table.relocation_blocks());
+    report["absolute_padding"] = num(table.absolute_padding());
+    report["metadata_bytes"] = num(table.metadata_bytes());
+    report["iat_directory_present"] = Json(table.has_iat_directory());
+    report["imports_resolved"] = Json(false);
+    report["relocations_applied"] = Json(false);
+    uint32_t ordinal = 0;
+    for (const auto &slot : table.imports())
+        ordinal += slot.by_ordinal;
+    report["ordinal_imports"] = num(ordinal);
+    report["named_imports"] = num(table.imports().size() - ordinal);
     int result = 0;
     if (query)
     {
-        const auto *slot = table.import_at(*query); const auto *reloc = table.relocation_at(*query);
+        const auto *slot = table.import_at(*query);
+        const auto *reloc = table.relocation_at(*query);
         report["found"] = Json(slot || reloc);
-        if (!slot && !reloc) result = 2;
-        if (slot) report["import"] = Json(Json::Object{{"slot_rva", num(slot->rva)}, {"lookup_rva", num(slot->lookup_rva)},
-            {"module_index", num(slot->module_index + 1)}, {"by_ordinal", Json(slot->by_ordinal)},
-            {"ordinal", slot->by_ordinal ? num(slot->ordinal) : Json()}, {"hint", slot->by_ordinal ? Json() : num(slot->hint)}});
-        if (reloc) report["relocation"] = Json(Json::Object{{"target_rva", num(reloc->rva)}, {"type", num(reloc->type)}, {"bytes", num(reloc->width)}});
+        if (!slot && !reloc)
+            result = 2;
+        if (slot)
+            report["import"] =
+                Json(Json::Object{{"slot_rva", num(slot->rva)},
+                                  {"lookup_rva", num(slot->lookup_rva)},
+                                  {"module_index", num(slot->module_index + 1)},
+                                  {"by_ordinal", Json(slot->by_ordinal)},
+                                  {"ordinal", slot->by_ordinal ? num(slot->ordinal) : Json()},
+                                  {"hint", slot->by_ordinal ? Json() : num(slot->hint)}});
+        if (reloc)
+            report["relocation"] = Json(Json::Object{{"target_rva", num(reloc->rva)},
+                                                     {"type", num(reloc->type)},
+                                                     {"bytes", num(reloc->width)}});
     }
-    std::cout << nf::to_json(Json(std::move(report))) << '\n'; return result;
+    std::cout << nf::to_json(Json(std::move(report))) << '\n';
+    return result;
 }
 int run(int argc, wchar_t **argv)
 {
     if (argc < 3)
         throw Error("image_arguments");
     auto command = std::wstring_view(argv[1]);
-    if (command == L"linkage") return linkage_command(argc, argv);
+    if (command == L"linkage")
+        return linkage_command(argc, argv);
     if (command == L"unwind")
         return unwind_command(argc, argv);
     if (command == L"verify")

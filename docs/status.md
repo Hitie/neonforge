@@ -1,6 +1,6 @@
 # Capability and evidence status
 
-Development SDK 0.1.26. The full project remains unfinished.
+Development SDK 0.1.27. The full project remains unfinished.
 
 | Area | Current state |
 | --- | --- |
@@ -24,6 +24,7 @@ Development SDK 0.1.26. The full project remains unfinished.
 | Native offline PE range/export model | Original C++20 helper and read-only CLI; synthetic ranges and original SDK exports checked; no callable engine addresses; see [image metadata](image-metadata.md) |
 | Offline symbol contracts | Exact whole-image/export/RVA/span permission and byte-hash checks; all requirements mandatory, index-only reports and activation disabled; see [symbol contracts](symbol-contracts.md) |
 | Offline x64 unwind metadata | Bounded v1 table/opcode/chain structure checks, owned range lookup and original Windows lookup comparison; instruction/stack/handler semantics remain unverified; see [unwind metadata](unwind-metadata.md) |
+| Offline imports and base relocations | Ordinary unbound import/IAT and ABS/DIR64 structure checks, bounded owned lookups and index-only reports; no dependency resolution or relocation writes; see [linkage metadata](linkage-metadata.md) |
 | Windows WINMM export probe | System-library experiment; no game bootstrap qualification |
 | Original offline bootstrap and callback-slot surrogate | Implemented and tested outside the game; see [bootstrap harness](bootstrap-harness.md) |
 | Original thread-directed Windows DLL bridge | Actual cross-process fixture, identity refusals, owner-thread work, repeat sessions and cleanup; see [window bridge](window-bridge.md). Game attachment remains disabled |

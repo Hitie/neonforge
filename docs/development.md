@@ -44,6 +44,8 @@ Runtime and package regression tests cover API truncation, JSON numeric/size pre
 
 ## Dependency requirements
 
+The [linkage metadata helper](linkage-metadata.md) has original name/ordinal/fallback/sharing fixtures, malformed table/target cases and exact maximum-count tests. CLI results are independently compared with a Python PE reader on original SDK images. Extracted SDK checks compile its in-memory consumer against the shipped static helper. No dependency DLL is searched for or loaded and no relocation is applied by these checks.
+
 The [unwind metadata helper](unwind-metadata.md) has native malformed/boundary/chain fixtures and an independently built CLI fixture. Original Core declared records are compared with Windows lookup results without executing exports or unwinding. The extracted SDK compiles and runs its synthetic consumer against the shipped helper library. These tests establish structural metadata behavior only.
 
 Offline [symbol-contract tests](symbol-contracts.md) build independent synthetic PE fixtures with known file offsets and byte values. They cover all-required matching, whole-image/kind/hash/RVA mismatches, direct exports, forwarded/absent entries, code/data permissions, zero-fill and schema/input/privacy refusals. Native tests also reject empty moved-from contract storage. Extracted SDK tests exercise the shipped checker and template against the original Core DLL without invoking exports.
