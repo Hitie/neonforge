@@ -1,5 +1,13 @@
 # Changes
 
+## 0.1.29 development SDK
+
+- Add explicit Lua session scopes for events, deferred tasks and typed functions/calls.
+- Retire expired Lua registrations while keeping executing callbacks and returned value storage alive through native copying.
+- Preserve ordinary Lua state and optional embedding support; close both ownership scopes on fault, reload and unload.
+- Cache unchanged Lua reconciliation and maintain native scoped-context counts without scanning.
+- Ship an original Lua session package and mixed-language lifecycle checks.
+
 ## 0.1.28 development SDK
 
 - Add a separately negotiated native session API with controller-owned generations and scoped contexts.

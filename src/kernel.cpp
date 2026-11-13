@@ -183,6 +183,7 @@ struct nf_runtime
     nf_token session_controller = 0;
     uint64_t session_generation = 0;
     uint32_t session_state = NF_SESSION_IDLE;
+    uint32_t session_contexts = 0;
 };
 namespace nf
 {
@@ -341,6 +342,8 @@ nf_status create_context(nf_runtime *r, nf_str id, nf_context *out, uint64_t gen
     auto [entry, inserted] = r->contexts.emplace(t, Context{n});
     (void)inserted;
     entry->second.session_generation = generation;
+    if (generation)
+        ++r->session_contexts;
     *out = t;
     return NF_OK;
 }
@@ -450,6 +453,8 @@ nf_status release_context(nf_runtime *r, nf_context c)
             fail(NF_E_BUSY, "context still owns worker jobs");
     }
     std::erase_if(r->services, [&](auto &v) { return v.second.owner == c; });
+    if (owner.session_generation)
+        --r->session_contexts;
     r->contexts.erase(c);
     return NF_OK;
 }
@@ -568,13 +573,7 @@ nf_status NF_CALL session_info(nf_runtime *r, nf_session_info *out)
                  {
                      if (!out || out->struct_size != sizeof(*out))
                          return NF_E_ARGUMENT;
-                     uint32_t count = 0;
-                     for (const auto &[id, owner] : state->contexts)
-                     {
-                         (void)id;
-                         count += owner.session_generation != 0;
-                     }
-                     *out = {sizeof(*out), state->session_state, count, 0,
+                     *out = {sizeof(*out), state->session_state, state->session_contexts, 0,
                              state->session_generation};
                      return NF_OK;
                  });
@@ -1412,7 +1411,7 @@ const nf_api &kernel_api()
                                NF_ABI_VERSION,
                                0,
                                1,
-                               28,
+                               29,
                                0,
                                create,
                                destroy,

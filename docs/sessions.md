@@ -34,6 +34,8 @@ The standalone `neonforge run` host claims/begins before loading plugin DLLs. Ex
 
 ## Example and evidence
 
+Lua packages can use the explicit [session namespace](lua-sessions.md) without resetting their ordinary globals or runtime registrations. Native controller and engine-readiness boundaries remain unchanged.
+
 Run `runtime/nf_session_example.exe` from the SDK, or compile `examples/native/session_cycle.c` as C11 against the supplied Core import library. It starts two original generations, cancels a pending task in the first, rejects its expired context and runs work in the second. Its fixed report contains aggregate counts and disabled activation/Game/engine flags.
 
 Native tests cover controller negotiation/identity/thread rules, phase failures, exact context limits, provider leases, selected callbacks, typed results, running/queued/ready jobs and repeated generations. Real DLL fixtures exercise normal startup, partial failure and a worker that ignores cancellation. Extracted-package checks rebuild/run the original C example. These establish standalone ownership behavior only; engine initialization, saves/menus, real session transitions and engine-thread routing remain unqualified.

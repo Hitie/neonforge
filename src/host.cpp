@@ -146,6 +146,7 @@ auto host_capabilities()
 {
     auto capabilities = nf::core_capabilities();
     capabilities.emplace("nf.script.lua", 1);
+    capabilities.emplace("nf.script.lua.sessions", 1);
     return capabilities;
 }
 
@@ -214,7 +215,7 @@ int run(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order,
     nf_runtime_options options{sizeof(options), 0, span(root)};
     nf_runtime *r = nullptr;
     check(a->runtime_create(&options, &r), "runtime creation");
-    auto scripts = std::make_unique<nf::ScriptHost>(a, typed, r);
+    auto scripts = std::make_unique<nf::ScriptHost>(a, typed, r, nf::ScriptLimits{}, sessions);
     std::vector<Mod> loaded;
     loaded.reserve(order.size());
     nf_context host = 0;
@@ -375,7 +376,7 @@ int run(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order,
         clean = false;
     nf::Json::Object report;
     report.emplace("product", nf::Json(std::string("NEONFORGE Core")));
-    report.emplace("version", nf::Json(std::string("0.1.28-dev.1")));
+    report.emplace("version", nf::Json(std::string("0.1.29-dev.1")));
     report.emplace("mode", nf::Json(std::string("standalone; engine services unavailable")));
     report.emplace("started", nf::Json(static_cast<double>(started)));
     report.emplace("load_order", order_json(mods, order));
@@ -438,7 +439,7 @@ int wmain(int argc, wchar_t **wide)
             args.push_back(utf8(std::filesystem::path(wide[i])));
         if (argc == 2 && args[1] == "--version")
         {
-            std::cout << "NEONFORGE Core 0.1.28-dev.1 (standalone SDK candidate)\n";
+            std::cout << "NEONFORGE Core 0.1.29-dev.1 (standalone SDK candidate)\n";
             return 0;
         }
         if (argc == 2 && args[1] == "capabilities")

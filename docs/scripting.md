@@ -1,6 +1,8 @@
 # Standalone Lua scripting
 
-NEONFORGE 0.1.3 embeds Lua 5.5.1 in the standalone native host. Original Lua and DLL packages share manifest validation, dependency ordering, the core event/task/settings services and typed native calls. This is a working offline authoring layer. Engine reflection, game lifecycle/input, overlay and TweakDB remain unavailable.
+NEONFORGE embeds Lua 5.5.1 in the standalone native host. Original Lua and DLL packages share manifest validation, dependency ordering, the core event/task/settings services and typed native calls. This is a working offline authoring layer. Engine reflection, game lifecycle/input, overlay and TweakDB remain unavailable.
+
+The optional `nf.session` namespace provides explicit [standalone session scopes](lua-sessions.md). Scoped event/task/function registrations expire with the native generation; ordinary `nf` operations retain their current lifetime. Packages requiring this extension declare `nf.script.lua.sessions` version 1.
 
 Structured calls also accept immutable `data` values. Use `nf.data_value` with a descriptor table or JSON, `nf.data_table` for an independent table copy, and `nf.data_json` for encoded JSON. See [structured values](compound-values.md) for exact integer, array and ownership rules. Manifests using this extension require `nf.values.data` version 1.
 

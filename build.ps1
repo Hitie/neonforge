@@ -110,6 +110,8 @@ try {
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\session_tests.cpp') 'NeonForge.Core.lib' '/Fe:nf_session_tests.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
+  & ($bin+'\cl.exe') @common ($PSScriptRoot+'\tests\script_session_tests.cpp') 'script_host.obj' 'script_data.obj' 'script_math.obj' 'data_values.obj' 'json.obj' 'manifest.obj' 'nf_lua.lib' 'NeonForge.Core.lib' '/Fe:nf_script_session_tests.exe'
+  if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @ccommon '/std:c11' ($PSScriptRoot+'\examples\native\session_cycle.c') 'NeonForge.Core.lib' '/Fe:nf_session_example.exe'
   if($LASTEXITCODE){exit $LASTEXITCODE}
   & ($bin+'\cl.exe') @ccommon '/std:c11' '/LD' ($PSScriptRoot+'\tests\session_plugin.c') 'NeonForge.Core.lib' '/Fe:nf_session_plugin.dll'
@@ -191,6 +193,8 @@ try {
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\bootstrap_cli_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_jobs_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_session_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
+    & .\nf_script_session_tests.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
+    & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\script_session_host_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_session_example.exe;if($LASTEXITCODE){exit $LASTEXITCODE}
     & $pythonExe @pythonArgs ($PSScriptRoot+'\tests\session_host_test.py') $dest;if($LASTEXITCODE){exit $LASTEXITCODE}
     & .\nf_jobs_example.exe;if($LASTEXITCODE){exit $LASTEXITCODE}

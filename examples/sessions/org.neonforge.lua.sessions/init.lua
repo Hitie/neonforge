@@ -1,0 +1,13 @@
+local session = nf.session.info()
+assert(session.available and session.state == 'active')
+local generation = tostring(session.generation)
+nf.session.export('demo.session.echo', 'u64', {'u64'}, function(value) return value end)
+local largest = nf.u64('18446744073709551615')
+assert(nf.session.call('demo.session.echo', largest) == largest)
+nf.session.on('nf.host.ready', function()
+    nf.session.defer(function()
+        nf.settings_write('session', string.format(
+            '{"generation":"%s","answer":42,"game_tested":false}', generation))
+        nf.log('Original Lua session example completed')
+    end)
+end)

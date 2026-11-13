@@ -102,18 +102,23 @@
           "include/neonforge/bootstrap.h",
           "include/neonforge/session.h",
           "src/kernel.cpp",
-          "src/identity_source.hpp"
+          "src/identity_source.hpp",
+          "src/script_host.hpp",
+          "src/script_host.cpp"
         ],
         "tests": [
           "bootstrap_behavior",
           "bootstrap_example",
           "session_behavior",
           "session_example",
-          "session_host_behavior"
+          "session_host_behavior",
+          "script_session_behavior",
+          "script_session_host_behavior"
         ],
         "docs": [
           "docs/bootstrap-harness.md",
-          "docs/sessions.md"
+          "docs/sessions.md",
+          "docs/lua-sessions.md"
         ]
       },
       "integration": {
@@ -303,15 +308,19 @@
         "sources": [
           "src/script_host.cpp",
           "src/script_data.cpp",
-          "src/script_math.cpp"
+          "src/script_math.cpp",
+          "src/script_host.hpp"
         ],
         "tests": [
           "script_behavior",
           "script_integration",
-          "script_quotas"
+          "script_quotas",
+          "script_session_behavior",
+          "script_session_host_behavior"
         ],
         "docs": [
-          "docs/scripting.md"
+          "docs/scripting.md",
+          "docs/lua-sessions.md"
         ]
       },
       "integration": {
@@ -352,19 +361,23 @@
       "title": "Lifecycle, frame, draw and overlay callbacks",
       "offline": {
         "state": "partial",
-        "scope": "Standalone host events only; game/menu/frame/draw lifecycle adapters pending.",
+        "scope": "Standalone host events and explicit native-generation Lua scopes, including callback/task/function retirement; real game/menu/frame/draw adapters pending.",
         "sources": [
           "src/script_host.cpp",
           "src/script_data.cpp",
-          "src/script_math.cpp"
+          "src/script_math.cpp",
+          "src/script_host.hpp"
         ],
         "tests": [
           "script_behavior",
           "script_integration",
-          "script_quotas"
+          "script_quotas",
+          "script_session_behavior",
+          "script_session_host_behavior"
         ],
         "docs": [
-          "docs/scripting.md"
+          "docs/scripting.md",
+          "docs/lua-sessions.md"
         ]
       },
       "integration": {
@@ -507,19 +520,23 @@
       "title": "Safe script reload and callback cleanup",
       "offline": {
         "state": "covered",
-        "scope": "Repeated stop/reload, owned callback cleanup and preserved settings outside the game.",
+        "scope": "Owned normal/session Lua cleanup, stale handles, scoped fault/reload/unload and mixed-language transition models; real engine observer and game reload acceptance pending.",
         "sources": [
           "src/script_host.cpp",
           "src/script_data.cpp",
-          "src/script_math.cpp"
+          "src/script_math.cpp",
+          "src/script_host.hpp"
         ],
         "tests": [
           "script_behavior",
           "script_integration",
-          "script_quotas"
+          "script_quotas",
+          "script_session_behavior",
+          "script_session_host_behavior"
         ],
         "docs": [
-          "docs/scripting.md"
+          "docs/scripting.md",
+          "docs/lua-sessions.md"
         ]
       },
       "integration": {

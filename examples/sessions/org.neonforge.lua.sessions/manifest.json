@@ -1,0 +1,11 @@
+{
+  "id": "org.neonforge.lua.sessions",
+  "name": "Original Lua Session Example",
+  "version": "0.1.0",
+  "api": 1,
+  "entry": "init.lua",
+  "capabilities": [
+    {"name": "nf.script.lua", "version": 1},
+    {"name": "nf.script.lua.sessions", "version": 1}
+  ]
+}

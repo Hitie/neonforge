@@ -7,7 +7,7 @@ import struct
 import zipfile
 from pathlib import Path
 
-VERSION = '0.1.28-dev.1'
+VERSION = '0.1.29-dev.1'
 REQUIRED_BINARIES = ('neonforge.exe', 'NeonForge.Core.dll', 'NeonForge.Bootstrap.dll', 'NeonForge.Window.dll', 'nf_window_host.exe', 'nf_bootstrap_harness.exe', 'nf_console.exe', 'nf_example.dll', 'nf_consumer.dll', 'nf_winmm_probe.exe', 'nf_benchmark.exe', 'nf_typed_example.exe', 'nf_data_values_example.exe', 'nf_math_values_example.exe', 'nf_jobs_example.exe', 'nf_script_benchmark.exe', 'nf_data.exe', 'nf_resources.exe', 'nf_compiler.exe', 'nf_image.exe', 'nf_session_example.exe')
 IMPORT_LIBRARIES = ('NeonForge.Core.lib', 'NeonForge.Bootstrap.lib', 'NeonForge.Image.lib')
 ROOT_FILES = {'.gitattributes', '.clang-format', '.gitignore', 'CMakeLists.txt', 'build.ps1', 'README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'CONTRIBUTING.md', 'SECURITY.md', '.github/CODEOWNERS', 'benchmarks/results/baseline.json', 'benchmarks/results/candidate.json'}
@@ -190,7 +190,7 @@ def build_distributions(source, build, output):
     for name, data in original.items():
         if name.startswith('include/'):
             sdk[name] = data
-        elif name.startswith(('examples/native/', 'examples/scripts/', 'examples/data/', 'examples/resources/', 'examples/compiler/', 'examples/console/', 'examples/authoring/')):
+        elif name.startswith(('examples/native/', 'examples/scripts/', 'examples/sessions/', 'examples/data/', 'examples/resources/', 'examples/compiler/', 'examples/console/', 'examples/authoring/')):
             sdk[name] = data
         elif name.startswith(('docs/', 'schemas/', 'adapters/', 'benchmarks/results/')) or name in {'tools/forge.py', 'tools/authoring.py', 'tools/support_report.py', 'tools/startup_benchmark.py', 'tools/window_smoke.py', 'tools/window_control.py', 'tools/window_identity.py', 'tools/adapter_policy.py', 'tools/settings_migrations.py', 'tools/package_transactions.py', 'tools/benchmark.py', 'tools/game_audit.py', 'tools/data_store.py', 'tools/windows_files.py', 'tools/compiler_cache.py', 'tools/compiler_workspace.py'}:
             sdk[name] = data
@@ -213,6 +213,8 @@ Run-Typed-Demo.cmd demonstrates signature lookup and typed native invocation fro
 Run runtime/nf_jobs_example.exe for copied worker input and creating-thread completion through the negotiated jobs API. See docs/worker-jobs.md. Background work remains independent of game threads and engine services.
 
 Run runtime/nf_session_example.exe for two original standalone session generations, scoped context expiration and cancellation of pending work. See docs/sessions.md and examples/native/session_cycle.c. Busy callbacks, workers and external service leases must drain before the next generation; this is not a game-session observer.
+
+Run runtime/neonforge.exe run examples/sessions data/session-demo --ticks 3 for the original Lua session example. Explicit nf.session operations expire scoped callbacks/tasks/typed functions at the native generation boundary while ordinary Lua state remains. See docs/lua-sessions.md. Game-session observation remains unavailable.
 
 Run runtime/nf_bootstrap_harness.exe for the original offline surrogate and callback-slot adapter. It verifies startup, frame routing, restoration and runtime release. See docs/bootstrap-harness.md. This is not a Cyberpunk loader or a machine-code hook implementation.
 

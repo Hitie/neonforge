@@ -105,17 +105,33 @@ struct Binding
     uint32_t result_kind = NF_VALUE_VOID;
     std::vector<uint32_t> arguments;
     std::string returned;
+    nf_context context = 0;
+    uint64_t generation = 0;
+    uint32_t active = 0;
+    bool retired = false;
+};
+struct BindingUse
+{
+    Binding &binding;
+    explicit BindingUse(Binding &value) : binding(value) { ++binding.active; }
+    ~BindingUse() { --binding.active; }
 };
 struct Script
 {
     const nf_api *api;
     const nf_typed_api *typed;
+    const nf_session_api *sessions;
     nf_runtime *runtime;
     ScriptLimits limits;
     std::string id, entry, last_error;
     std::string &host_error;
     std::filesystem::path root;
     nf_context context = 0;
+    nf_context scope_context = 0;
+    uint64_t scope_generation = 0;
+    bool pending_retire = false;
+    uint32_t snapshot_state = UINT32_MAX;
+    uint64_t snapshot_generation = 0;
     lua_State *state = nullptr;
     Frame main_frame{this, 0};
     ScriptStats metrics;
@@ -125,19 +141,24 @@ struct Script
     std::map<std::string, int, std::less<>> modules;
     std::set<std::string, std::less<>> loading;
     Script(const nf_api *a, const nf_typed_api *t, nf_runtime *r, ScriptLimits l, std::string name,
-           std::filesystem::path directory, std::string file, std::string &diagnostics)
-        : api(a), typed(t), runtime(r), limits(l), id(std::move(name)), entry(std::move(file)),
-          host_error(diagnostics), root(std::move(directory))
+           std::filesystem::path directory, std::string file, std::string &diagnostics,
+           const nf_session_api *session_api)
+        : api(a), typed(t), sessions(session_api), runtime(r), limits(l), id(std::move(name)),
+          entry(std::move(file)), host_error(diagnostics), root(std::move(directory))
     {
     }
     ~Script()
     {
+        if (scope_context)
+            api->context_close(runtime, scope_context);
         if (context)
             api->context_close(runtime, context);
         if (state)
             lua_close(state);
         if (context)
             api->context_release(runtime, context);
+        if (scope_context)
+            api->context_release(runtime, scope_context);
     }
     static void *allocate(void *user, void *pointer, size_t old_size, size_t new_size)
     {
@@ -242,6 +263,8 @@ struct Script
             host_error = last_error;
             ++metrics.errors;
             metrics.faulted = true;
+            if (scope_context)
+                api->context_close(runtime, scope_context);
             if (context)
             {
                 api->context_close(runtime, context);
@@ -278,6 +301,104 @@ struct Script
             return false;
         }
         return !metrics.faulted;
+    }
+    nf_session_info collect(lua_State *L)
+    {
+        nf_session_info info{sizeof(info)};
+        if (sessions)
+        {
+            if (sessions->info(runtime, &info) != NF_OK || info.struct_size != sizeof(info) ||
+                info.reserved || info.state > NF_SESSION_CLOSING ||
+                (info.state != NF_SESSION_IDLE && !info.generation))
+                luaL_error(L, "session snapshot unavailable");
+            if (info.state != NF_SESSION_ACTIVE || info.generation != scope_generation)
+                scope_context = 0;
+        }
+        if (!pending_retire && info.state == snapshot_state &&
+            info.generation == snapshot_generation)
+            return info;
+        pending_retire = true;
+        bool remaining = false;
+        for (auto *bindings : {&events, &tasks, &functions})
+            for (auto current = bindings->begin(); current != bindings->end();)
+            {
+                auto &binding = *current->second;
+                if (binding.generation &&
+                    (info.state != NF_SESSION_ACTIVE || info.generation != binding.generation))
+                    binding.retired = true;
+                if (binding.retired && !binding.active)
+                {
+                    luaL_unref(L, LUA_REGISTRYINDEX, binding.ref);
+                    current = bindings->erase(current);
+                }
+                else
+                {
+                    remaining = remaining || binding.retired;
+                    ++current;
+                }
+            }
+        pending_retire = remaining;
+        snapshot_state = info.state;
+        snapshot_generation = info.generation;
+        return info;
+    }
+    bool sync()
+    {
+        if (!state || metrics.faulted)
+            return !metrics.faulted;
+        if (!sessions && !pending_retire)
+            return true;
+        return protect(
+            [&](lua_State *L)
+            {
+                collect(L);
+                return 0;
+            });
+    }
+    nf_context scope(lua_State *L)
+    {
+        if (!sessions)
+            return luaL_error(L, "session API unavailable");
+        auto info = collect(L);
+        if (info.state != NF_SESSION_ACTIVE)
+            return luaL_error(L, "session is not active");
+        if (!scope_context)
+        {
+            const auto name = "nf.lua.session.c" + std::to_string(context);
+            auto status = sessions->context_create(runtime, span(name), &scope_context);
+            if (status != NF_OK)
+                return luaL_error(L, "session context status %d", status);
+            scope_generation = info.generation;
+        }
+        return scope_context;
+    }
+    nf_context binding_context(lua_State *L, bool scoped)
+    {
+        if (scoped)
+            return scope(L);
+        collect(L);
+        return context;
+    }
+    static int session_info(lua_State *L)
+    {
+        auto &s = self(L);
+        const auto info = s.collect(L);
+        lua_newtable(L);
+        lua_pushboolean(L, s.sessions != nullptr);
+        lua_setfield(L, -2, "available");
+        lua_pushstring(L, !s.sessions                        ? "unavailable"
+                          : info.state == NF_SESSION_ACTIVE  ? "active"
+                          : info.state == NF_SESSION_CLOSING ? "closing"
+                                                             : "idle");
+        lua_setfield(L, -2, "state");
+        nf_value generation{};
+        generation.kind = NF_VALUE_U64;
+        generation.as.u64 = info.generation;
+        push_value(L, generation);
+        lua_setfield(L, -2, "generation");
+        lua_pushinteger(L, info.contexts);
+        lua_setfield(L, -2, "contexts");
+        return 1;
     }
     bool invoke(int ref, std::function<int(lua_State *)> push = {},
                 std::function<void(lua_State *)> consume = {})
@@ -599,7 +720,8 @@ struct Script
             break;
         }
     }
-    static nf_function_info resolve(lua_State *L, std::vector<uint32_t> &arguments)
+    static nf_function_info resolve(lua_State *L, std::vector<uint32_t> &arguments,
+                                    nf_context caller)
     {
         auto &s = self(L);
         size_t count = 0;
@@ -607,20 +729,21 @@ struct Script
         nf_function_info info{};
         info.struct_size = sizeof(info);
         auto status =
-            s.typed->function_resolve(s.runtime, s.context, {name, count}, &info, nullptr, 0);
+            s.typed->function_resolve(s.runtime, caller, {name, count}, &info, nullptr, 0);
         if (status != NF_OK && status != NF_E_BUFFER)
             luaL_error(L, "function_resolve status %d", status);
         arguments.resize(info.argument_count);
-        status = s.typed->function_resolve(s.runtime, s.context, {name, count}, &info,
+        status = s.typed->function_resolve(s.runtime, caller, {name, count}, &info,
                                            arguments.data(), info.argument_count);
         if (status != NF_OK)
             luaL_error(L, "function_resolve status %d", status);
         return info;
     }
-    static int signature(lua_State *L)
+    static int signature_impl(lua_State *L, bool scoped)
     {
+        auto &s = self(L);
         std::vector<uint32_t> arguments;
-        auto info = resolve(L, arguments);
+        auto info = resolve(L, arguments, scoped ? s.scope(L) : s.context);
         lua_newtable(L);
         lua_pushstring(L, kind_name(info.result_kind));
         lua_setfield(L, -2, "result");
@@ -633,44 +756,49 @@ struct Script
         lua_setfield(L, -2, "arguments");
         return 1;
     }
-    static int call(lua_State *L)
+    static int signature(lua_State *L) { return signature_impl(L, false); }
+    static int session_signature(lua_State *L) { return signature_impl(L, true); }
+    static int call_impl(lua_State *L, bool scoped)
     {
         auto &s = self(L);
         std::vector<uint32_t> kinds;
-        auto info = resolve(L, kinds);
+        const auto caller = scoped ? s.scope(L) : s.context;
+        auto info = resolve(L, kinds, caller);
         if (lua_gettop(L) != static_cast<int>(kinds.size() + 1))
             return luaL_error(L, "argument count mismatch");
         std::vector<nf_value> arguments;
         for (size_t i = 0; i < kinds.size(); ++i)
             arguments.push_back(value_from(L, static_cast<int>(i + 2), kinds[i]));
         nf_token token = 0;
-        auto status =
-            s.typed->function_invoke(s.runtime, s.context, info.function, arguments.data(),
-                                     static_cast<uint32_t>(arguments.size()), &token);
+        auto status = s.typed->function_invoke(s.runtime, caller, info.function, arguments.data(),
+                                               static_cast<uint32_t>(arguments.size()), &token);
         if (status != NF_OK)
             return luaL_error(L, "function_invoke status %d", status);
         struct Result
         {
             Script &s;
+            nf_context context;
             nf_token token;
-            ~Result() { s.typed->result_release(s.runtime, s.context, token); }
-        } cleanup{s, token};
+            ~Result() { s.typed->result_release(s.runtime, context, token); }
+        } cleanup{s, caller, token};
         nf_value result{};
         result.struct_size = sizeof(result);
         uint64_t needed = 0;
-        status = s.typed->result_read(s.runtime, s.context, token, &result, nullptr, 0, &needed);
+        status = s.typed->result_read(s.runtime, caller, token, &result, nullptr, 0, &needed);
         std::string storage;
         if (status == NF_E_BUFFER)
         {
             storage.resize(static_cast<size_t>(needed));
-            status = s.typed->result_read(s.runtime, s.context, token, &result, storage.data(),
-                                          needed, &needed);
+            status = s.typed->result_read(s.runtime, caller, token, &result, storage.data(), needed,
+                                          &needed);
         }
         if (status != NF_OK)
             return luaL_error(L, "result_read status %d", status);
         push_value(L, result);
         return 1;
     }
+    static int call(lua_State *L) { return call_impl(L, false); }
+    static int session_call(lua_State *L) { return call_impl(L, true); }
     void check_binding_limit(lua_State *L)
     {
         if (events.size() + tasks.size() + functions.size() >= limits.bindings)
@@ -692,6 +820,7 @@ struct Script
                                              uint32_t count, nf_value *out, void *user)
     {
         auto &binding = *static_cast<Binding *>(user);
+        BindingUse active(binding);
         auto &s = *binding.script;
         bool ok = s.invoke(
             binding.ref,
@@ -722,14 +851,17 @@ struct Script
             });
         return ok ? NF_OK : NF_E_CALLBACK;
     }
-    static int export_function(lua_State *L)
+    static int export_function_impl(lua_State *L, bool scoped)
     {
         auto &s = self(L);
+        const auto owner = s.binding_context(L, scoped);
         s.check_binding_limit(L);
         size_t count = 0;
         const char *name = luaL_checklstring(L, 1, &count);
         auto binding = std::make_unique<Binding>();
         binding->script = &s;
+        binding->context = owner;
+        binding->generation = scoped ? s.scope_generation : 0;
         binding->result_kind = kind(L, 2);
         luaL_checktype(L, 3, LUA_TTABLE);
         luaL_checktype(L, 4, LUA_TFUNCTION);
@@ -749,7 +881,7 @@ struct Script
         binding->ref = luaL_ref(L, LUA_REGISTRYINDEX);
         nf_signature signature{sizeof(signature), binding->result_kind, static_cast<uint32_t>(size),
                                0, binding->arguments.data()};
-        auto status = s.typed->function_register(s.runtime, s.context, {name, count}, &signature,
+        auto status = s.typed->function_register(s.runtime, owner, {name, count}, &signature,
                                                  native_callback, binding.get(), &binding->token);
         if (status != NF_OK)
         {
@@ -763,16 +895,19 @@ struct Script
         }
         catch (...)
         {
-            s.typed->function_unregister(s.runtime, s.context, token);
+            s.typed->function_unregister(s.runtime, owner, token);
             if (binding)
                 luaL_unref(L, LUA_REGISTRYINDEX, binding->ref);
             throw;
         }
         return 0;
     }
+    static int export_function(lua_State *L) { return export_function_impl(L, false); }
+    static int session_export(lua_State *L) { return export_function_impl(L, true); }
     static void NF_CALL event_callback(nf_context, const nf_event *event, void *user)
     {
         auto &binding = *static_cast<Binding *>(user);
+        BindingUse active(binding);
         auto *s = binding.script;
         int ref = binding.ref;
         bool ok = s->invoke(ref,
@@ -794,14 +929,16 @@ struct Script
         auto *binding = static_cast<Binding *>(user);
         auto *s = binding->script;
         auto node = s->tasks.extract(binding->token);
+        BindingUse active(*binding);
         bool ok = s->invoke(binding->ref);
         luaL_unref(s->state, LUA_REGISTRYINDEX, binding->ref);
         if (!ok)
             throw std::runtime_error(s->last_error);
     }
-    static int on(lua_State *L)
+    static int on_impl(lua_State *L, bool scoped)
     {
         auto &s = self(L);
+        const auto owner = s.binding_context(L, scoped);
         s.check_binding_limit(L);
         size_t count = 0;
         const char *name = luaL_checklstring(L, 1, &count);
@@ -810,9 +947,11 @@ struct Script
         auto *handle = static_cast<Handle *>(lua_touserdata(L, -1));
         auto binding = std::make_unique<Binding>();
         binding->script = &s;
+        binding->context = owner;
+        binding->generation = scoped ? s.scope_generation : 0;
         lua_pushvalue(L, 2);
         binding->ref = luaL_ref(L, LUA_REGISTRYINDEX);
-        auto status = s.api->event_subscribe(s.runtime, s.context, {name, count}, event_callback,
+        auto status = s.api->event_subscribe(s.runtime, owner, {name, count}, event_callback,
                                              binding.get(), &binding->token);
         if (status != NF_OK)
         {
@@ -826,7 +965,7 @@ struct Script
         }
         catch (...)
         {
-            s.api->event_unsubscribe(s.runtime, s.context, token);
+            s.api->event_unsubscribe(s.runtime, owner, token);
             if (binding)
                 luaL_unref(L, LUA_REGISTRYINDEX, binding->ref);
             throw;
@@ -834,19 +973,24 @@ struct Script
         handle->token = token;
         return 1;
     }
-    static int defer(lua_State *L)
+    static int on(lua_State *L) { return on_impl(L, false); }
+    static int session_on(lua_State *L) { return on_impl(L, true); }
+    static int defer_impl(lua_State *L, bool scoped)
     {
         auto &s = self(L);
+        const auto owner = s.binding_context(L, scoped);
         s.check_binding_limit(L);
         luaL_checktype(L, 1, LUA_TFUNCTION);
         push_handle(L, s, 0, 2);
         auto *handle = static_cast<Handle *>(lua_touserdata(L, -1));
         auto binding = std::make_unique<Binding>();
         binding->script = &s;
+        binding->context = owner;
+        binding->generation = scoped ? s.scope_generation : 0;
         lua_pushvalue(L, 1);
         binding->ref = luaL_ref(L, LUA_REGISTRYINDEX);
-        auto status = s.api->task_enqueue(s.runtime, s.context, task_callback, binding.get(),
-                                          &binding->token);
+        auto status =
+            s.api->task_enqueue(s.runtime, owner, task_callback, binding.get(), &binding->token);
         if (status != NF_OK)
         {
             luaL_unref(L, LUA_REGISTRYINDEX, binding->ref);
@@ -859,7 +1003,7 @@ struct Script
         }
         catch (...)
         {
-            s.api->task_cancel(s.runtime, s.context, token);
+            s.api->task_cancel(s.runtime, owner, token);
             if (binding)
                 luaL_unref(L, LUA_REGISTRYINDEX, binding->ref);
             throw;
@@ -867,41 +1011,49 @@ struct Script
         handle->token = token;
         return 1;
     }
+    static int defer(lua_State *L) { return defer_impl(L, false); }
+    static int session_defer(lua_State *L) { return defer_impl(L, true); }
     static int remove(lua_State *L, uint32_t type)
     {
         auto &s = self(L);
+        s.collect(L);
         auto *handle = static_cast<Handle *>(luaL_checkudata(L, 1, "nf.handle"));
         if (handle->owner != &s || handle->type != type)
             return luaL_error(L, "foreign handle kind/owner");
         auto &bindings = type == 1 ? s.events : s.tasks;
         auto found = bindings.find(handle->token);
-        if (found == bindings.end())
+        if (found == bindings.end() || found->second->retired)
         {
             lua_pushboolean(L, 0);
             return 1;
         }
-        auto status = type == 1 ? s.api->event_unsubscribe(s.runtime, s.context, handle->token)
-                                : s.api->task_cancel(s.runtime, s.context, handle->token);
+        auto status =
+            type == 1 ? s.api->event_unsubscribe(s.runtime, found->second->context, handle->token)
+                      : s.api->task_cancel(s.runtime, found->second->context, handle->token);
         if (status != NF_OK)
             return luaL_error(L, "remove callback status %d", status);
-        luaL_unref(L, LUA_REGISTRYINDEX, found->second->ref);
-        bindings.erase(found);
+        found->second->retired = true;
+        s.pending_retire = true;
+        s.collect(L);
         lua_pushboolean(L, 1);
         return 1;
     }
     static int off(lua_State *L) { return remove(L, 1); }
     static int cancel(lua_State *L) { return remove(L, 2); }
-    static int emit(lua_State *L)
+    static int emit_impl(lua_State *L, bool scoped)
     {
         auto &s = self(L);
         size_t nn = 0, pn = 0;
         const char *name = luaL_checklstring(L, 1, &nn);
         const char *payload = luaL_checklstring(L, 2, &pn);
-        auto status = s.api->event_emit(s.runtime, s.context, {name, nn}, {payload, pn});
+        auto status = s.api->event_emit(s.runtime, scoped ? s.scope(L) : s.context, {name, nn},
+                                        {payload, pn});
         if (status != NF_OK)
             return luaL_error(L, "event_emit status %d", status);
         return 0;
     }
+    static int emit(lua_State *L) { return emit_impl(L, false); }
+    static int session_emit(lua_State *L) { return emit_impl(L, true); }
     void initialize(std::string_view source)
     {
         state = lua_newstate(allocate, this, 0);
@@ -978,6 +1130,22 @@ struct Script
                 }
                 lua_pushlstring(L, id.data(), id.size());
                 lua_setfield(L, -2, "id");
+                lua_newtable(L);
+                for (auto item :
+                     {std::pair<const char *, lua_CFunction>{"info", guarded<session_info>},
+                      {"on", guarded<session_on>},
+                      {"off", guarded<off>},
+                      {"defer", guarded<session_defer>},
+                      {"cancel", guarded<cancel>},
+                      {"export", guarded<session_export>},
+                      {"call", guarded<session_call>},
+                      {"signature", guarded<session_signature>},
+                      {"emit", guarded<session_emit>}})
+                {
+                    lua_pushcfunction(L, item.second);
+                    lua_setfield(L, -2, item.first);
+                }
+                lua_setfield(L, -2, "session");
                 lua_setglobal(L, "nf");
                 if (luaL_loadbufferx(L, source.data(), source.size(), (id + "/" + entry).c_str(),
                                      "t") != LUA_OK)
@@ -992,6 +1160,7 @@ struct ScriptHost::Impl
 {
     const nf_api *api;
     const nf_typed_api *typed;
+    const nf_session_api *sessions;
     nf_runtime *runtime;
     ScriptLimits limits;
     std::thread::id thread = std::this_thread::get_id();
@@ -1012,22 +1181,30 @@ struct ScriptHost::Impl
     }
     bool finish(Script &s, bool ok)
     {
+        if (ok)
+            ok = s.sync();
         if (!ok)
             last_error = s.last_error;
         return ok;
     }
 };
-ScriptHost::ScriptHost(const nf_api *a, const nf_typed_api *t, nf_runtime *r, ScriptLimits limits)
+ScriptHost::ScriptHost(const nf_api *a, const nf_typed_api *t, nf_runtime *r, ScriptLimits limits,
+                       const nf_session_api *sessions)
     : impl(std::make_unique<Impl>())
 {
     if (!a || a->struct_size != sizeof(*a) || a->abi_version != NF_ABI_VERSION || !t ||
         t->struct_size != sizeof(*t) || t->abi_version != NF_TYPED_ABI_VERSION || !r ||
         limits.memory_bytes < 65536 || limits.memory_bytes > 256 * 1048576 ||
         limits.instructions < 100 || limits.instructions > 100000000 || !limits.bindings ||
-        limits.bindings > 4096)
+        limits.bindings > 4096 ||
+        (sessions && (sessions->struct_size != sizeof(*sessions) ||
+                      sessions->abi_version != NF_SESSION_ABI_VERSION || !sessions->claim ||
+                      !sessions->release || !sessions->begin || !sessions->end ||
+                      !sessions->context_create || !sessions->info)))
         throw std::invalid_argument("invalid script host APIs/limits");
     impl->api = a;
     impl->typed = t;
+    impl->sessions = sessions;
     impl->runtime = r;
     impl->limits = limits;
 }
@@ -1045,7 +1222,7 @@ bool ScriptHost::prepare(std::string id, const std::filesystem::path &root, std:
         auto stable_root = std::filesystem::absolute(root).lexically_normal();
         auto source = read_source(stable_root, entry);
         auto s = std::make_unique<Script>(impl->api, impl->typed, impl->runtime, impl->limits, id,
-                                          stable_root, entry, impl->last_error);
+                                          stable_root, entry, impl->last_error, impl->sessions);
         auto status = impl->api->context_create(impl->runtime, span(id), &s->context);
         if (status != NF_OK)
             throw std::runtime_error("cannot create script context");
@@ -1063,7 +1240,7 @@ bool ScriptHost::prepare(std::string id, const std::filesystem::path &root, std:
 bool ScriptHost::start(std::string_view id)
 {
     auto &s = impl->get(id);
-    return impl->finish(s, s.invoke(s.entry_ref));
+    return impl->finish(s, s.sync() && s.invoke(s.entry_ref));
 }
 bool ScriptHost::load(std::string id, const std::filesystem::path &root, std::string entry)
 {
@@ -1073,7 +1250,7 @@ bool ScriptHost::execute(std::string_view id, std::string_view source)
 {
     auto &s = impl->get(id);
     int ref = LUA_NOREF;
-    if (s.metrics.faulted)
+    if (!s.sync())
         return impl->finish(s, false);
     if (source.size() > 1048576)
     {
@@ -1118,6 +1295,7 @@ nf_context ScriptHost::context(std::string_view id) const { return impl->get(id)
 ScriptStats ScriptHost::stats(std::string_view id) const
 {
     auto &s = impl->get(id);
+    s.sync();
     auto stats = s.metrics;
     stats.bindings = static_cast<uint32_t>(s.events.size() + s.tasks.size() + s.functions.size());
     return stats;
@@ -1133,7 +1311,7 @@ bool ScriptHost::healthy() const
     for (auto &[id, s] : impl->scripts)
     {
         (void)id;
-        if (s->metrics.faulted)
+        if (!s->sync())
             return false;
     }
     return true;

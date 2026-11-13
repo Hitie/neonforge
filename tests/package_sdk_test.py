@@ -21,6 +21,18 @@ spec.loader.exec_module(package_sdk)
 
 
 class DistributionTests(unittest.TestCase):
+    def test_extracted_sdk_lua_session_example_uses_shipped_host(self):
+        result=package_sdk.build_distributions(SOURCE,BUILD,self.root/'dist')
+        with zipfile.ZipFile(self.root/'dist'/result['sdk']['name']) as archive:archive.extractall(self.root/'lua-session-sdk')
+        sdk=next((self.root/'lua-session-sdk').iterdir())
+        self.assertTrue((sdk/'docs/lua-sessions.md').is_file())
+        run=subprocess.run([str(sdk/'runtime/neonforge.exe'),'run',str(sdk/'examples/sessions'),str(self.root/'session-data'),'--ticks','3'],cwd=sdk,capture_output=True,timeout=20)
+        self.assertEqual(run.returncode,0,run.stdout+run.stderr)
+        report=json.loads(run.stdout)
+        for key in ('remaining_contexts','remaining_tasks','remaining_subscriptions'):self.assertEqual(report[key],0)
+        saved=self.root/'session-data/settings/org.neonforge.lua.sessions/session.json'
+        self.assertEqual(json.loads(saved.read_text()),{'generation':'1','answer':42,'game_tested':False})
+
     def test_extracted_sdk_session_cycle_and_recompiled_c_client(self):
         result=package_sdk.build_distributions(SOURCE,BUILD,self.root/'dist')
         with zipfile.ZipFile(self.root/'dist'/result['sdk']['name']) as archive:archive.extractall(self.root/'session-sdk')
