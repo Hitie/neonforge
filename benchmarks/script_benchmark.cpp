@@ -46,10 +46,10 @@ int main(int argc, char **argv)
 {
     try
     {
-        if (argc != 1 && argc != 3)
-            throw std::runtime_error("usage: nf_script_benchmark [iterations samples]");
-        uint32_t iterations = argc == 3 ? number(argv[1], 10000) : 250;
-        uint32_t samples = argc == 3 ? number(argv[2], 31) : 7;
+        if (argc != 1 && argc != 3 && argc != 4)
+            throw std::runtime_error("usage: nf_script_benchmark [iterations samples [reverse]]");
+        uint32_t iterations = argc >= 3 ? number(argv[1], 10000) : 250;
+        uint32_t samples = argc >= 3 ? number(argv[2], 31) : 7;
         const nf_api *core = nullptr;
         const nf_typed_api *typed = nullptr;
         require(nf_get_api(1, sizeof(nf_api), &core) == NF_OK &&
@@ -59,7 +59,16 @@ int main(int argc, char **argv)
             << "hits=0; nf.export('bench.echo','i64',{'i64'},function(x) hits=hits+1; return x "
                "end); nf.on('bench.event',function(payload) assert(payload=='x'); hits=hits+1 end)";
         nf::Json::Array cases;
-        for (std::string name : {"script.typed_call", "script.event", "script.load_unload"})
+        std::vector<std::string> workloads{"script.typed_call", "script.data_call",
+                                           "script.math_call", "script.event",
+                                           "script.load_unload"};
+        if (argc == 4)
+        {
+            if (std::string_view(argv[3]) != "reverse")
+                throw std::runtime_error("unknown workload order");
+            std::reverse(workloads.begin(), workloads.end());
+        }
+        for (const auto &name : workloads)
         {
             std::vector<double> timings;
             uint64_t peak = 0;
@@ -77,6 +86,26 @@ int main(int argc, char **argv)
                     if (name == "script.typed_call")
                         code = "total=0; for i=1," + std::to_string(iterations) +
                                " do total=total+nf.call('bench.echo',i) end";
+                    else if (name == "script.data_call")
+                    {
+                        require(host.execute(
+                            "bench.mod", "nf.export('bench.data','data',{'data'},function(x) "
+                                         "hits=hits+1; return x end); "
+                                         "point=nf.data_value({type='vector3',value={1,2,3}})"));
+                        code =
+                            "total=0; for i=1," + std::to_string(iterations) +
+                            " do total=total+nf.data_table(nf.call('bench.data',point)).value[3] "
+                            "end";
+                    }
+                    else if (name == "script.math_call")
+                    {
+                        require(host.execute("bench.mod",
+                                             "nf.export('bench.math','vector3',{'vector3'},"
+                                             "function(x) hits=hits+1; return x end); "
+                                             "point=nf.vector3(1,2,3)"));
+                        code = "total=0; for i=1," + std::to_string(iterations) +
+                               " do total=total+nf.call('bench.math',point).z end";
+                    }
                     else
                         code = "for i=1," + std::to_string(iterations) +
                                " do nf.emit('bench.event','x') end";
@@ -108,6 +137,10 @@ int main(int argc, char **argv)
                                 "assert(total==" +
                                     std::to_string(uint64_t(iterations) * (iterations + 1) / 2) +
                                     ")"));
+                        if (name == "script.data_call" || name == "script.math_call")
+                            require(host.execute(
+                                "bench.mod",
+                                "assert(total==" + std::to_string(uint64_t(iterations) * 3) + ")"));
                         peak = std::max(peak, host.stats("bench.mod").peak_bytes);
                         require(host.unload("bench.mod"));
                     }
@@ -141,12 +174,16 @@ int main(int argc, char **argv)
             item.emplace(
                 "median_ns_per_operation",
                 nf::Json((sorted[(sorted.size() - 1) / 2] + sorted[sorted.size() / 2]) / 2));
+            item.emplace("min_ns_per_operation", nf::Json(sorted.front()));
+            item.emplace("p95_ns_per_operation",
+                         nf::Json(sorted[(sorted.size() * 95 + 99) / 100 - 1]));
             item.emplace("peak_lua_bytes", nf::Json(double(peak)));
+            item.emplace("cleanup_verified", nf::Json(true));
             cases.emplace_back(item);
         }
         nf::Json::Object report;
         report.emplace("lua", nf::Json(std::string("5.5.1")));
-        report.emplace("version", nf::Json(std::string("0.1.3-dev.1")));
+        report.emplace("version", nf::Json(std::string("0.1.17-dev.1")));
         report.emplace("scope", nf::Json(std::string(
                                     "standalone Lua; no external-framework or game comparison")));
         report.emplace("cases", nf::Json(cases));

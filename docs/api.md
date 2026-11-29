@@ -1,6 +1,6 @@
 # Native SDK contracts
 
-The header `include/neonforge/api.h` is usable from C and C++. The target is Windows x64. API major remains 1; runtime version is 0.1.8. The existing table layout and contracts are preserved. The separately negotiated [typed API](typed-calls.md) adds primitive values and standalone function reflection.
+The header `include/neonforge/api.h` is usable from C and C++. The target is Windows x64. API major remains 1; runtime version is 0.1.29. The existing table layout and contracts are preserved. The separately negotiated [typed API](typed-calls.md) adds primitive/structured values and standalone function reflection; [structured values](compound-values.md) require the additional `nf.values.data` capability. Fixed float32 vectors/quaternions and byte colors use the additional `nf.values.math` capability; see [inline math](math-values.md). The [jobs API](worker-jobs.md) adds owned background work and creating-thread completion. The separate [bootstrap prototype](bootstrap-harness.md) exercises an original surrogate host. The [Windows message bridge](window-bridge.md) loads Core in an original fixture process; game attachment remains disabled. The [developer console](developer-console.md) is an offline C++ component and CLI, separate from these C ABI tables.
 
 ## Negotiation
 
@@ -19,6 +19,10 @@ Set `nf_plugin_lifecycle.stop` and `user` before performing partial initializati
 - Exceptions and STL containers must not cross the public ABI. The core contains ordinary C++ callback exceptions where possible, but does not promise recovery from native access violations or malicious plugin code.
 
 ## Context lifecycle
+
+Lua's optional [session namespace](lua-sessions.md) maps explicit registrations to this native generation boundary. Native session snapshots retain the same table layout and report a maintained scoped-context count.
+
+The separately negotiated [session API](sessions.md) creates contexts owned by a standalone generation. Ending a session closes and retires scoped resources, with nonblocking worker cancellation and busy cleanup retries. Ordinary contexts retain their runtime lifetime. The standalone host uses this boundary before freeing plugin callback state; engine/session observation remains unavailable.
 
 Create one context per reverse-DNS mod identity. Duplicate active identities are rejected. `context_close` prevents new work, removes subscriptions, cancels queued tasks, stops service publication and releases that context's consumer leases. Closing is idempotent. It does not unload a DLL.
 

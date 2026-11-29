@@ -1,5 +1,9 @@
 # Build and verification
 
+Lua session tests run mixed native/Lua session transitions and an independent seeded resource model. Shipped-host fixtures cover active, unpumped and failed-start scoped work; extracted packages run the original Lua session example. See [Lua session scopes](lua-sessions.md).
+
+Standalone session tests cover controller identity, generation cleanup, pinned providers, executing callbacks and nonblocking worker cancellation. Real DLL fixtures cover partial startup and refusal to unload a held worker; extracted-SDK tests rebuild the C session example. See [sessions](sessions.md).
+
 Target: Windows x64, C++20. The source includes both a conventional CMake build and a direct-MSVC script for the tested local environment. No game SDK headers are needed for the current standalone runtime.
 
 ## CMake
@@ -34,10 +38,22 @@ Resource tests exercise deterministic dependency/version resolution, schema-chec
 
 These tests establish standalone behavior only. They do not establish engine reflection, resource loading, script compiler correctness, live reload of native modules, game performance or compatibility with other mod loaders.
 
-## Review changes
+## Regression coverage
 
 Runtime and package regression tests cover API truncation, JSON numeric/size preservation, allocation-address runtime identity reuse, query/start ordering and installer schema validation. These cases were observed failing before the corresponding fixes and passing afterward.
 
-## Dependency policy
+## Published evidence
+
+`tools/publication.py` prepares bounded evidence for upload: benchmark measurements without machine environment or recording timestamps, and a JUnit summary without hostnames, commands, traces or raw test output. The CI job uses `--allow-partial` so a failed earlier step can still publish available test outcomes. Invalid evidence returns a failure; validated files can still be uploaded, including a failing JUnit summary. Detailed logs remain available in the local build directory. Published benchmark summaries are display-only; fresh comparisons require the complete local environment record.
+
+## Dependency requirements
+
+The [linkage metadata helper](linkage-metadata.md) has original name/ordinal/fallback/sharing fixtures, malformed table/target cases and exact maximum-count tests. CLI results are independently compared with a Python PE reader on original SDK images. Extracted SDK checks compile its in-memory consumer against the shipped static helper. No dependency DLL is searched for or loaded and no relocation is applied by these checks.
+
+The [unwind metadata helper](unwind-metadata.md) has native malformed/boundary/chain fixtures and an independently built CLI fixture. Original Core declared records are compared with Windows lookup results without executing exports or unwinding. The extracted SDK compiles and runs its synthetic consumer against the shipped helper library. These tests establish structural metadata behavior only.
+
+Offline [symbol-contract tests](symbol-contracts.md) build independent synthetic PE fixtures with known file offsets and byte values. They cover all-required matching, whole-image/kind/hash/RVA mismatches, direct exports, forwarded/absent entries, code/data permissions, zero-fill and schema/input/privacy refusals. Native tests also reject empty moved-from contract storage. Extracted SDK tests exercise the shipped checker and template against the original Core DLL without invoking exports.
+
+The [offline image helper](image-metadata.md) has native range/export mutation checks, checked-file CLI refusals and an extracted-SDK static consumer. Original Core export RVAs are compared against Windows loader results without calling the exports. The Release static library uses deterministic logical object paths; archive qualification still rejects embedded local source paths. This library is C++20/MSVC-specific and does not change the runtime C ABI.
 
 The original implementation uses the Windows API, C/C++ standard library and Python standard library. The host also embeds pinned Lua 5.5.1, built unmodified as C++ for exception unwinding; `tools/verify_dependencies.py` checks every vendored source/header hash. See [notices](../THIRD_PARTY_NOTICES.md). Windows/MSVC system components remain external requirements. No upstream mod framework code or headers are bundled. Later parser/decoder dependencies must also have pinned provenance and retained attribution before entering the distribution.

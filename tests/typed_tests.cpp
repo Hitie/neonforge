@@ -273,38 +273,44 @@ TEST(callback_failures_do_not_leak_results)
 }
 TEST(provider_can_unregister_and_close_during_result_copy)
 {
-    Fixture f;
-    struct State
+    for (uint32_t kind : {NF_VALUE_UTF8, NF_VALUE_DATA})
     {
-        Fixture *f;
-        nf_token fn = 0;
-        std::string text = "owned result";
-    } st{&f};
-    nf_signature sig{sizeof(sig), NF_VALUE_UTF8, 0, 0, nullptr};
-    auto callback = +[](nf_context provider, nf_context, const nf_value *, uint32_t, nf_value *out,
-                        void *u) -> nf_status
-    {
-        auto &x = *static_cast<State *>(u);
-        CHECK(typed->function_unregister(x.f->runtime, provider, x.fn) == NF_OK);
-        CHECK(core->context_close(x.f->runtime, provider) == NF_OK);
-        CHECK(core->context_release(x.f->runtime, provider) == NF_E_BUSY);
-        *out = value(NF_VALUE_UTF8);
-        out->as.text = span(x.text);
-        return NF_OK;
-    };
-    CHECK(typed->function_register(f.runtime, f.a, span("typed.closing"), &sig, callback, &st,
-                                   &st.fn) == NF_OK);
-    nf_token result = 0;
-    CHECK(typed->function_invoke(f.runtime, f.b, st.fn, nullptr, 0, &result) == NF_OK);
-    CHECK(core->context_release(f.runtime, f.a) == NF_OK);
-    f.a = 0;
-    st.text = "replaced";
-    auto out = value(NF_VALUE_VOID);
-    char buffer[32];
-    uint64_t needed = 0;
-    CHECK(typed->result_read(f.runtime, f.b, result, &out, buffer, sizeof(buffer), &needed) ==
-          NF_OK);
-    CHECK(std::string_view(out.as.text.data, out.as.text.size) == "owned result");
+        Fixture f;
+        struct State
+        {
+            Fixture *f;
+            nf_token fn = 0;
+            uint32_t kind;
+            std::string text;
+        } st{&f, 0, kind,
+             kind == NF_VALUE_DATA ? R"({"type":"vector3","value":[1,2,3]})" : "owned result"};
+        auto original = st.text;
+        nf_signature sig{sizeof(sig), kind, 0, 0, nullptr};
+        auto callback = +[](nf_context provider, nf_context, const nf_value *, uint32_t,
+                            nf_value *out, void *u) -> nf_status
+        {
+            auto &x = *static_cast<State *>(u);
+            CHECK(typed->function_unregister(x.f->runtime, provider, x.fn) == NF_OK);
+            CHECK(core->context_close(x.f->runtime, provider) == NF_OK);
+            CHECK(core->context_release(x.f->runtime, provider) == NF_E_BUSY);
+            *out = value(x.kind);
+            out->as.text = span(x.text);
+            return NF_OK;
+        };
+        CHECK(typed->function_register(f.runtime, f.a, span("typed.closing"), &sig, callback, &st,
+                                       &st.fn) == NF_OK);
+        nf_token result = 0;
+        CHECK(typed->function_invoke(f.runtime, f.b, st.fn, nullptr, 0, &result) == NF_OK);
+        CHECK(core->context_release(f.runtime, f.a) == NF_OK);
+        f.a = 0;
+        st.text = "replaced";
+        auto out = value(NF_VALUE_VOID);
+        char buffer[128];
+        uint64_t needed = 0;
+        CHECK(typed->result_read(f.runtime, f.b, result, &out, buffer, sizeof(buffer), &needed) ==
+              NF_OK);
+        CHECK(std::string_view(out.as.text.data, out.as.text.size) == original);
+    }
 }
 TEST(caller_shutdown_during_callback_cannot_create_an_orphan_result)
 {
@@ -479,6 +485,197 @@ TEST(function_and_result_handle_limits_recover_after_cleanup)
     CHECK(core->context_close(f.runtime, f.b) == NF_OK);
     CHECK(f.stats().functions == 0 && f.stats().results == 0);
 }
+
+TEST(structured_data_values_are_validated_owned_and_released)
+{
+    Fixture f;
+    constexpr uint32_t data_kind = NF_VALUE_DATA;
+    auto fn = register_echo(f, data_kind);
+    std::string source =
+        R"({"type":"array","element":{"type":"vector3"},"value":[{"type":"vector3","value":[1,2,3]}]})";
+    auto original = source;
+    auto input = value(data_kind);
+    input.as.text = span(source);
+    auto converted = value(NF_VALUE_VOID);
+    CHECK(typed->value_convert(&input, data_kind, &converted) == NF_OK);
+    nf_token result = 0;
+    CHECK(typed->function_invoke(f.runtime, f.b, fn, &input, 1, &result) == NF_OK);
+    source.assign(source.size(), 'x');
+    CHECK(core->context_close(f.runtime, f.a) == NF_OK);
+    uint64_t needed = 0;
+    auto output = value(NF_VALUE_VOID);
+    CHECK(typed->result_read(f.runtime, f.b, result, &output, nullptr, 0, &needed) == NF_E_BUFFER);
+    CHECK(needed == original.size() + 1 && output.kind == NF_VALUE_VOID);
+    std::vector<char> buffer(static_cast<size_t>(needed));
+    CHECK(typed->result_read(f.runtime, f.b, result, &output, buffer.data(), buffer.size(),
+                             &needed) == NF_OK);
+    CHECK(output.kind == data_kind &&
+          std::string_view(output.as.text.data, output.as.text.size) == original);
+    CHECK(f.stats().retained_payload_bytes == original.size());
+    CHECK(typed->result_release(f.runtime, f.b, result) == NF_OK &&
+          f.stats().retained_payload_bytes == 0);
+}
+
+TEST(data_descriptors_reject_invalid_domains_without_changing_output)
+{
+    for (std::string source :
+         {R"({"type":"vector2","value":[1,2]})", R"({"type":"vector4","value":[1,2,3,4]})",
+          R"({"type":"quaternion","value":[0,0,0,1]})",
+          R"({"type":"color","value":[0,128,255,255]})",
+          R"({"type":"enum","enum_type":"Original.Rarity","value":"Rare"})",
+          R"({"type":"array","element":{"type":"name"},"value":[]})",
+          R"({"type":"id","value":"18446744073709551615"})",
+          R"({"type":"string","value":"a\u0000b"})"})
+    {
+        auto input = value(NF_VALUE_DATA), output = value(NF_VALUE_VOID);
+        input.as.text = span(source);
+        CHECK(typed->value_convert(&input, NF_VALUE_DATA, &output) == NF_OK &&
+              output.kind == NF_VALUE_DATA);
+        CHECK(typed->value_convert(&input, NF_VALUE_UTF8, &output) == NF_E_ARGUMENT &&
+              output.kind == NF_VALUE_DATA);
+    }
+    for (std::string source :
+         {"", "null", "[]", "{}", R"({"type":"vector3","value":[1,2]})",
+          R"({"type":"color","value":[0,1,2,256]})", R"({"type":"f64","value":1e999})",
+          R"({"type":"u64","value":"18446744073709551616"})", R"({"type":"u64","value":1})",
+          R"({"type":"enum","enum_type":"Original","value":"bad value"})",
+          R"({"type":"array","element":{"type":"u64"},"value":[{"type":"i64","value":"1"}]})",
+          R"({"type":"resource","value":"../escape"})", R"({"type":"string","value":"\ud800"})",
+          R"({"type":"bool","type":"bool","value":true})",
+          R"({"type":"bool","value":true,"extra":0})"})
+    {
+        auto input = value(NF_VALUE_DATA), output = value(NF_VALUE_U64);
+        input.as.text = span(source);
+        output.as.u64 = 77;
+        CHECK(typed->value_convert(&input, NF_VALUE_DATA, &output) == NF_E_ARGUMENT &&
+              output.kind == NF_VALUE_U64 && output.as.u64 == 77);
+    }
+    auto input = value(NF_VALUE_DATA), output = value(NF_VALUE_VOID);
+    input.as.text = {nullptr, 1};
+    CHECK(typed->value_convert(&input, NF_VALUE_DATA, &output) == NF_E_ARGUMENT);
+    input.as.text = {"", UINT64_MAX};
+    CHECK(typed->value_convert(&input, NF_VALUE_DATA, &output) == NF_E_ARGUMENT);
+}
+TEST(malformed_native_data_results_are_callback_errors)
+{
+    Fixture f;
+    nf_signature signature{sizeof(signature), NF_VALUE_DATA, 0, 0, nullptr};
+    auto callback =
+        +[](nf_context, nf_context, const nf_value *, uint32_t, nf_value *out, void *) -> nf_status
+    {
+        *out = value(NF_VALUE_DATA);
+        out->as.text = span(R"({"type":"vector3","value":[1]})");
+        return NF_OK;
+    };
+    nf_token function = 0, result = 99;
+    CHECK(typed->function_register(f.runtime, f.a, span("typed.invaliddata"), &signature, callback,
+                                   nullptr, &function) == NF_OK);
+    CHECK(typed->function_invoke(f.runtime, f.b, function, nullptr, 0, &result) == NF_E_CALLBACK &&
+          result == 0);
+    CHECK(f.stats().results == 0 && f.stats().retained_payload_bytes == 0);
+    nf_capability capability{sizeof(capability)};
+    CHECK(core->capability_query(f.runtime, span("nf.values.data"), &capability) == NF_OK &&
+          capability.version == 1 && capability.implemented && capability.offline_tested &&
+          !capability.game_tested);
+}
+TEST(data_results_obey_shared_payload_budget_and_owner_cleanup)
+{
+    Fixture f;
+    auto function = register_echo(f, NF_VALUE_DATA);
+    std::string source =
+        "{\"type\":\"string\",\"value\":\"" + std::string(1048576 - 128, 'x') + "\"}";
+    auto input = value(NF_VALUE_DATA);
+    input.as.text = span(source);
+    nf_token result = 0;
+    for (unsigned i = 0; i < 16; ++i)
+        CHECK(typed->function_invoke(f.runtime, f.b, function, &input, 1, &result) == NF_OK);
+    CHECK(f.stats().retained_payload_bytes == 16 * source.size());
+    result = 99;
+    CHECK(typed->function_invoke(f.runtime, f.b, function, &input, 1, &result) == NF_E_LIMIT &&
+          result == 0);
+    CHECK(core->context_close(f.runtime, f.b) == NF_OK);
+    CHECK(f.stats().results == 0 && f.stats().retained_payload_bytes == 0);
+}
+
+TEST(inline_math_values_preserve_abi_and_round_trip_without_payload_storage)
+{
+    CHECK(sizeof(nf_value) == 24 && sizeof(nf_typed_api) == 72);
+    Fixture f;
+    constexpr uint32_t kind = 9;
+    auto function = register_echo(f, kind);
+    const float components[4] = {1, 2, 3, 0};
+    auto input = value(kind);
+    std::memcpy(&input.as, components, sizeof(components));
+    auto converted = value(NF_VALUE_VOID);
+    CHECK(typed->value_convert(&input, kind, &converted) == NF_OK);
+    nf_token result = 0;
+    CHECK(typed->function_invoke(f.runtime, f.b, function, &input, 1, &result) == NF_OK);
+    auto output = value(NF_VALUE_VOID);
+    uint64_t needed = 99;
+    CHECK(typed->result_read(f.runtime, f.b, result, &output, nullptr, 0, &needed) == NF_OK &&
+          needed == 0 && output.kind == kind);
+    CHECK(std::memcmp(&output.as, components, 3 * sizeof(float)) == 0 &&
+          f.stats().retained_payload_bytes == 0);
+    CHECK(typed->result_release(f.runtime, f.b, result) == NF_OK);
+}
+
+TEST(inline_math_domains_are_validated_without_coercion)
+{
+    CHECK(sizeof(nf_vector2) == 8 && sizeof(nf_vector3) == 12 && sizeof(nf_vector4) == 16 &&
+          sizeof(nf_color) == 4);
+    for (uint32_t kind : {NF_VALUE_VECTOR2, NF_VALUE_VECTOR3, NF_VALUE_VECTOR4, NF_VALUE_QUATERNION,
+                          NF_VALUE_COLOR})
+    {
+        Fixture f;
+        auto function = register_echo(f, kind);
+        auto input = value(kind), output = value(NF_VALUE_VOID);
+        if (kind == NF_VALUE_COLOR)
+            input.as.color = {0, 128, 255, 255};
+        else
+        {
+            const float components[4] = {1, 2, 3, 4};
+            std::memcpy(&input.as, components, sizeof(components));
+        }
+        auto original = input;
+        CHECK(typed->value_convert(&input, kind, &output) == NF_OK && output.kind == kind);
+        CHECK(typed->value_convert(&input, NF_VALUE_DATA, &output) == NF_E_ARGUMENT &&
+              output.kind == kind);
+        nf_token result = 0;
+        CHECK(typed->function_invoke(f.runtime, f.b, function, &input, 1, &result) == NF_OK);
+        input.as.u64 = 0;
+        CHECK(core->context_close(f.runtime, f.a) == NF_OK);
+        uint64_t needed = 99;
+        CHECK(typed->result_read(f.runtime, f.b, result, &output, nullptr, 0, &needed) == NF_OK &&
+              needed == 0);
+        size_t bytes = kind == NF_VALUE_COLOR     ? 4
+                       : kind == NF_VALUE_VECTOR2 ? 8
+                       : kind == NF_VALUE_VECTOR3 ? 12
+                                                  : 16;
+        CHECK(std::memcmp(&output.as, &original.as, bytes) == 0 &&
+              f.stats().retained_payload_bytes == 0);
+        CHECK(typed->result_release(f.runtime, f.b, result) == NF_OK);
+        if (kind != NF_VALUE_COLOR)
+        {
+            const float invalid[4] = {std::numeric_limits<float>::infinity(), 0, 0, 0};
+            std::memcpy(&original.as, invalid, sizeof(invalid));
+            output = value(NF_VALUE_U64);
+            output.as.u64 = 77;
+            CHECK(typed->value_convert(&original, kind, &output) == NF_E_ARGUMENT &&
+                  output.kind == NF_VALUE_U64 && output.as.u64 == 77);
+            const float nan[4] = {0, 0, std::numeric_limits<float>::quiet_NaN(),
+                                  std::numeric_limits<float>::quiet_NaN()};
+            std::memcpy(&original.as, nan, sizeof(nan));
+            if (kind != NF_VALUE_VECTOR2)
+                CHECK(typed->value_convert(&original, kind, &output) == NF_E_ARGUMENT);
+        }
+    }
+    Fixture f;
+    nf_capability capability{sizeof(capability)};
+    CHECK(core->capability_query(f.runtime, span("nf.values.math"), &capability) == NF_OK &&
+          capability.version == 1 && capability.implemented && capability.offline_tested &&
+          !capability.game_tested);
+}
+
 int main()
 {
     if (nf_get_api(1, sizeof(nf_api), &core) != NF_OK)

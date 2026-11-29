@@ -14,8 +14,30 @@ extern "C"
         NF_VALUE_U64 = 3,
         NF_VALUE_F64 = 4,
         NF_VALUE_UTF8 = 5,
-        NF_VALUE_BYTES = 6
+        NF_VALUE_BYTES = 6,
+        NF_VALUE_DATA = 7,
+        NF_VALUE_VECTOR2 = 8,
+        NF_VALUE_VECTOR3 = 9,
+        NF_VALUE_VECTOR4 = 10,
+        NF_VALUE_QUATERNION = 11,
+        NF_VALUE_COLOR = 12
     };
+    typedef struct nf_vector2
+    {
+        float x, y;
+    } nf_vector2;
+    typedef struct nf_vector3
+    {
+        float x, y, z;
+    } nf_vector3;
+    typedef struct nf_vector4
+    {
+        float x, y, z, w;
+    } nf_vector4;
+    typedef struct nf_color
+    {
+        uint8_t r, g, b, a;
+    } nf_color;
     typedef struct nf_value
     {
         uint32_t struct_size;
@@ -28,6 +50,11 @@ extern "C"
             double f64;
             nf_str text;
             nf_bytes bytes;
+            nf_vector2 vector2;
+            nf_vector3 vector3;
+            nf_vector4 vector4;
+            nf_vector4 quaternion;
+            nf_color color;
         } as;
     } nf_value;
     typedef struct nf_signature

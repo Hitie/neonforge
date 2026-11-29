@@ -1,6 +1,7 @@
 #pragma once
 #include <filesystem>
 #include <memory>
+#include <neonforge/session.h>
 #include <neonforge/typed.h>
 #include <string>
 #include <string_view>
@@ -25,7 +26,8 @@ class ScriptHost
     std::unique_ptr<Impl> impl;
 
   public:
-    ScriptHost(const nf_api *, const nf_typed_api *, nf_runtime *, ScriptLimits = {});
+    ScriptHost(const nf_api *, const nf_typed_api *, nf_runtime *, ScriptLimits = {},
+               const nf_session_api * = nullptr);
     ~ScriptHost();
     ScriptHost(const ScriptHost &) = delete;
     ScriptHost &operator=(const ScriptHost &) = delete;

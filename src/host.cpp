@@ -1,10 +1,15 @@
 #define NOMINMAX
 #include "manifest.hpp"
 #include "script_host.hpp"
+#include <algorithm>
+#include <chrono>
 #include <fstream>
 #include <iostream>
 #include <memory>
 #include <neonforge/api.h>
+#include <neonforge/jobs.h>
+#include <neonforge/session.h>
+#include <thread>
 #include <windows.h>
 
 namespace
@@ -127,6 +132,7 @@ struct Mod
     std::unique_ptr<Library> library;
     nf_plugin_lifecycle lifecycle{sizeof(nf_plugin_lifecycle), 0, nullptr, nullptr};
     bool attempted = false;
+    bool closed = false;
     nf_plugin_start_fn start = nullptr;
 };
 nf::Json order_json(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order)
@@ -140,33 +146,89 @@ auto host_capabilities()
 {
     auto capabilities = nf::core_capabilities();
     capabilities.emplace("nf.script.lua", 1);
+    capabilities.emplace("nf.script.lua.sessions", 1);
     return capabilities;
 }
-int run(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order,
-        const std::filesystem::path &data, uint32_t ticks)
+
+using ProfileClock = std::chrono::steady_clock;
+struct Profile
 {
+    ProfileClock::time_point entered;
+    std::map<std::string, uint64_t> times;
+    std::string runtime_version;
+    void record(std::string name, ProfileClock::time_point begin)
+    {
+        times.emplace(std::move(name),
+                      static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                                ProfileClock::now() - begin)
+                                                .count()));
+    }
+    void next(std::string name, ProfileClock::time_point &begin)
+    {
+        record(std::move(name), begin);
+        begin = ProfileClock::now();
+    }
+    nf::Json json(bool complete) const
+    {
+        nf::Json::Object values;
+        for (const auto &[name, value] : times)
+            values.emplace(name, nf::Json(std::to_string(value)));
+        return nf::Json(
+            nf::Json::Object{{"runtime_version", nf::Json(runtime_version)},
+                             {"complete", nf::Json(complete)},
+                             {"format", nf::Json(1.0)},
+                             {"clock", nf::Json(std::string("std::chrono::steady_clock"))},
+                             {"timings_ns", nf::Json(std::move(values))}});
+    }
+};
+
+int run(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order,
+        const std::filesystem::path &data, uint32_t ticks, Profile *profile = nullptr)
+{
+    auto phase = profile ? ProfileClock::now() : ProfileClock::time_point{};
     Library core(executable_dir() / "NeonForge.Core.dll");
     using GetApi = nf_status(NF_CALL *)(uint32_t, uint32_t, const nf_api **);
     auto get = reinterpret_cast<GetApi>(core.symbol("nf_get_api"));
     const nf_api *a = nullptr;
     check(get(1, sizeof(nf_api), &a), "runtime ABI negotiation");
+    if (profile)
+        profile->runtime_version = std::to_string(a->version_major) + "." +
+                                   std::to_string(a->version_minor) + "." +
+                                   std::to_string(a->version_patch);
     using GetTyped = nf_status(NF_CALL *)(uint32_t, uint32_t, const nf_typed_api **);
     const nf_typed_api *typed = nullptr;
     check(reinterpret_cast<GetTyped>(core.symbol("nf_get_typed_api"))(1, sizeof(nf_typed_api),
                                                                       &typed),
           "typed ABI negotiation");
+    using GetJobs = nf_status(NF_CALL *)(uint32_t, uint32_t, const nf_jobs_api **);
+    const nf_jobs_api *jobs = nullptr;
+    check(reinterpret_cast<GetJobs>(core.symbol("nf_get_jobs_api"))(1, sizeof(nf_jobs_api), &jobs),
+          "worker ABI negotiation");
+    using GetSession = nf_status(NF_CALL *)(uint32_t, uint32_t, const nf_session_api **);
+    const nf_session_api *sessions = nullptr;
+    check(reinterpret_cast<GetSession>(core.symbol("nf_get_session_api"))(
+              NF_SESSION_ABI_VERSION, sizeof(nf_session_api), &sessions),
+          "session ABI negotiation");
+    if (profile)
+        profile->next("core_load", phase);
     auto root = utf8(std::filesystem::absolute(data));
     nf_runtime_options options{sizeof(options), 0, span(root)};
     nf_runtime *r = nullptr;
     check(a->runtime_create(&options, &r), "runtime creation");
-    auto scripts = std::make_unique<nf::ScriptHost>(a, typed, r);
+    auto scripts = std::make_unique<nf::ScriptHost>(a, typed, r, nf::ScriptLimits{}, sessions);
     std::vector<Mod> loaded;
     loaded.reserve(order.size());
     nf_context host = 0;
     std::string failure;
     uint32_t started = 0;
+    nf_token controller = 0;
+    uint64_t generation = 0;
+    if (profile)
+        profile->next("runtime_create", phase);
     try
     {
+        check(sessions->claim(r, &controller), "session controller", a, r);
+        check(sessions->begin(r, controller, &generation), "session begin", a, r);
         check(a->context_create(r, span("org.neonforge.host"), &host), "host context", a, r);
         for (auto i : order)
         {
@@ -200,6 +262,8 @@ int run(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order,
                     m.manifest->version)
                 throw std::runtime_error("plugin query does not match manifest: " + m.manifest->id);
         }
+        if (profile)
+            profile->next("module_prepare", phase);
         // Every query and declared version is validated before the first start side effect.
         for (auto &m : loaded)
         {
@@ -217,13 +281,22 @@ int run(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order,
             ++started;
         }
         check(a->event_emit(r, host, span("nf.host.ready"), {}), "ready callbacks", a, r);
+        if (profile)
+        {
+            profile->next("module_start", phase);
+            profile->record("startup_ready", profile->entered);
+            phase = ProfileClock::now();
+        }
         for (uint32_t i = 0; i < ticks; ++i)
         {
             uint32_t ran = 0;
             check(a->task_pump(r, 4096, &ran), "task dispatch", a, r);
+            check(jobs->pump(r, 4096, &ran), "worker completion dispatch", a, r);
             if (!scripts->healthy())
                 throw std::runtime_error("script callback failed; see attributed runtime log");
         }
+        if (profile)
+            profile->next("ticks", phase);
     }
     catch (const std::exception &e)
     {
@@ -235,16 +308,38 @@ int run(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order,
     }
     if (!scripts->healthy())
         failure = scripts->error();
+    if (profile)
+        phase = ProfileClock::now();
+    bool clean = true;
+    auto session_status = controller ? sessions->end(r, controller) : NF_OK;
     for (auto &m : loaded)
     {
         auto status = m.context ? a->context_close(r, m.context) : NF_OK;
+        m.closed = status == NF_OK;
+        if (!m.closed)
+            clean = false;
         if (status != NF_OK && failure.empty())
             failure = "context close failed";
     }
     if (host)
         a->context_close(r, host);
+    auto session_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    while (session_status == NF_E_BUSY && std::chrono::steady_clock::now() < session_deadline)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        session_status = sessions->end(r, controller);
+    }
+    const bool session_drained = session_status == NF_OK;
+    if (!session_drained)
+    {
+        clean = false;
+        if (failure.empty())
+            failure = "session cleanup did not drain";
+    }
     for (auto i = loaded.rbegin(); i != loaded.rend(); ++i)
     {
+        if (!i->closed || !session_drained)
+            continue;
         if (path(i->manifest->entry).extension() == L".lua")
         {
             if (i->context)
@@ -266,7 +361,8 @@ int run(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order,
         }
     }
     scripts.reset();
-    bool clean = true;
+    if (controller && session_drained && sessions->release(r, controller) != NF_OK)
+        clean = false;
     for (auto &m : loaded)
         if (m.context && a->context_release(r, m.context) != NF_OK)
             clean = false;
@@ -275,9 +371,12 @@ int run(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order,
     nf_stats stats{};
     stats.struct_size = sizeof(stats);
     check(a->stats(r, &stats), "final statistics", a, r);
+    if (stats.contexts || stats.queued_tasks || stats.subscriptions || stats.services ||
+        stats.leases)
+        clean = false;
     nf::Json::Object report;
     report.emplace("product", nf::Json(std::string("NEONFORGE Core")));
-    report.emplace("version", nf::Json(std::string("0.1.8-dev.1")));
+    report.emplace("version", nf::Json(std::string("0.1.29-dev.1")));
     report.emplace("mode", nf::Json(std::string("standalone; engine services unavailable")));
     report.emplace("started", nf::Json(static_cast<double>(started)));
     report.emplace("load_order", order_json(mods, order));
@@ -288,9 +387,22 @@ int run(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order,
     report.emplace("callback_nanoseconds", nf::Json(std::to_string(stats.callback_nanoseconds)));
     report.emplace("callback_errors", nf::Json(static_cast<double>(stats.callback_errors)));
     report.emplace("failure", nf::Json(failure));
-    std::cout << nf::to_json(nf::Json(report)) << '\n';
+    auto print_report = [&]
+    {
+        if (profile)
+            report.emplace("profile", profile->json(clean && failure.empty()));
+        std::cout << nf::to_json(nf::Json(report)) << '\n';
+    };
+    if (!profile)
+        print_report();
     if (!clean)
     {
+        if (profile)
+        {
+            profile->record("shutdown", phase);
+            profile->record("run_total", profile->entered);
+            print_report();
+        }
         std::cerr << "Unsafe to unload: runtime still owns native resources. Process will exit "
                      "without manual DLL unload.\n";
         for (auto &m : loaded)
@@ -300,6 +412,12 @@ int run(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order,
         return 1;
     }
     check(a->runtime_destroy(r), "runtime destruction");
+    if (profile)
+    {
+        profile->record("shutdown", phase);
+        profile->record("run_total", profile->entered);
+        print_report();
+    }
     if (!failure.empty())
     {
         std::cerr << failure << '\n';
@@ -310,6 +428,7 @@ int run(const std::vector<nf::Manifest> &mods, const std::vector<size_t> &order,
 } // namespace
 int wmain(int argc, wchar_t **wide)
 {
+    auto entered = ProfileClock::now();
     try
     {
         // Keep the current directory and PATH out of later DLL searches.
@@ -320,7 +439,7 @@ int wmain(int argc, wchar_t **wide)
             args.push_back(utf8(std::filesystem::path(wide[i])));
         if (argc == 2 && args[1] == "--version")
         {
-            std::cout << "NEONFORGE Core 0.1.8-dev.1 (standalone SDK candidate)\n";
+            std::cout << "NEONFORGE Core 0.1.29-dev.1 (standalone SDK candidate)\n";
             return 0;
         }
         if (argc == 2 && args[1] == "capabilities")
@@ -338,12 +457,20 @@ int wmain(int argc, wchar_t **wide)
         if (argc < 3 || (args[1] != "validate" && args[1] != "run"))
         {
             std::cerr << "NEONFORGE Core\n  neonforge validate <mods-directory>\n  neonforge run "
-                         "<mods-directory> <data-directory> [--ticks N]\n  neonforge "
+                         "<mods-directory> <data-directory> [--ticks N] [--profile]\n  neonforge "
                          "capabilities\n  neonforge --version\n";
             return 2;
         }
+        bool requested_profile = args[1] == "run" && argc >= 4 &&
+                                 std::find(args.begin() + 4, args.end(), "--profile") != args.end();
+        Profile measured{entered, {}};
+        auto discovery = requested_profile ? ProfileClock::now() : ProfileClock::time_point{};
         auto mods = discover(path(args[2]));
+        if (requested_profile)
+            measured.next("discovery", discovery);
         auto order = nf::resolve(mods, host_capabilities());
+        if (requested_profile)
+            measured.record("dependency_resolution", discovery);
         if (args[1] == "validate")
         {
             if (argc != 3)
@@ -354,19 +481,32 @@ int wmain(int argc, wchar_t **wide)
             std::cout << nf::to_json(nf::Json(o)) << '\n';
             return 0;
         }
-        if (argc != 4 && argc != 6)
-            throw std::runtime_error("run needs a data directory and optional --ticks N");
+        if (argc < 4)
+            throw std::runtime_error("run needs a data directory");
         uint32_t ticks = 1;
-        if (argc == 6)
+        bool with_profile = false, seen_ticks = false;
+        for (size_t i = 4; i < args.size(); ++i)
         {
-            if (args[4] != "--ticks")
-                throw std::runtime_error("expected --ticks");
-            auto v = nf::Version::parse(args[5] + ".0.0");
-            ticks = v.major;
-            if (ticks > 100000)
-                throw std::runtime_error("tick limit is 100000");
+            if (args[i] == "--profile")
+            {
+                if (with_profile)
+                    throw std::runtime_error("duplicate profile option");
+                with_profile = true;
+            }
+            else if (args[i] == "--ticks")
+            {
+                if (seen_ticks || ++i == args.size())
+                    throw std::runtime_error("invalid ticks option");
+                seen_ticks = true;
+                auto version = nf::Version::parse(args[i] + ".0.0");
+                ticks = version.major;
+                if (ticks > 100000)
+                    throw std::runtime_error("tick limit is 100000");
+            }
+            else
+                throw std::runtime_error("unknown run option");
         }
-        return run(mods, order, path(args[3]), ticks);
+        return run(mods, order, path(args[3]), ticks, with_profile ? &measured : nullptr);
     }
     catch (const std::exception &e)
     {

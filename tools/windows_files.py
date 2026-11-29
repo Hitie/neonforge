@@ -24,6 +24,8 @@ _win.GetFinalPathNameByHandleW.argtypes = [wt.HANDLE, wt.LPWSTR, wt.DWORD, wt.DW
 _win.GetFinalPathNameByHandleW.restype = wt.DWORD
 _win.GetFileType.argtypes = [wt.HANDLE]
 _win.GetFileType.restype = wt.DWORD
+_win.CompareStringOrdinal.argtypes = [wt.LPCWSTR, ctypes.c_int, wt.LPCWSTR, ctypes.c_int, wt.BOOL]
+_win.CompareStringOrdinal.restype = ctypes.c_int
 _INVALID = ctypes.c_void_p(-1).value
 
 
@@ -219,6 +221,26 @@ def canonical_directory(path):
             if not length or length >= len(buffer): raise FileError('cannot resolve volume-normalized directory identity')
             return buffer.value.rstrip('\\').casefold()
         finally: _win.CloseHandle(handle)
+
+
+@contextmanager
+def pinned_file(path, limit):
+    """Read and retain the exact regular file against writes/deletion until moved."""
+    with _stream(path, 0x80010000, 1, 3, 'rb') as stream:
+        data = stream.read(limit + 1)
+        if len(data) > limit: raise FileError('file byte limit exceeded')
+        yield _Pinned(path, msvcrt.get_osfhandle(stream.fileno())), data
+
+
+def discard_directory(pinned):
+    """Delete an already verified, pinned empty directory by its open handle."""
+    _discard(pinned.handle)
+
+
+def ordinal_equal(left, right):
+    result = _win.CompareStringOrdinal(left, -1, right, -1, True)
+    if not result: raise FileError('ordinal comparison failed')
+    return result == 2
 
 
 def is_within(source, root):

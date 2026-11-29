@@ -1,0 +1,5 @@
+LIBRARY nf_image_fixture
+EXPORTS
+    nf_direct @7
+    nf_forwarded=KERNEL32.GetCurrentProcessId @8
+    nf_ordinal @9 NONAME

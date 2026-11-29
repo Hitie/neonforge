@@ -1,8 +1,10 @@
 #define NOMINMAX
 #include "kernel.hpp"
 #include "event_routes.hpp"
+#include "identity_source.hpp"
 #include "manifest.hpp"
 #include "typed_values.hpp"
+#include "worker_pool.hpp"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -22,6 +24,7 @@ struct Context
     bool closing = false;
     uint32_t executing = 0, pins = 0;
     nf_context_stats metrics{};
+    uint64_t session_generation = 0;
 };
 struct Subscription
 {
@@ -145,11 +148,11 @@ nf_status copy_string(std::string_view text, char *out, uint64_t capacity, uint6
     out[text.size()] = 0;
     return NF_OK;
 }
-std::atomic<uint64_t> ids{1};
+IdentitySource ids;
 uint64_t token()
 {
-    auto n = ids.fetch_add(1, std::memory_order_relaxed);
-    if (!n || n == UINT64_MAX)
+    uint64_t n = 0;
+    if (!ids.take(n))
         fail(NF_E_LIMIT, "handle space exhausted");
     return n;
 }
@@ -175,13 +178,34 @@ struct nf_runtime
     nf_stats counters{};
     unsigned dispatch_depth = 0, typed_depth = 0, active_calls = 0;
     bool pumping = false;
+    bool pumping_jobs = false;
+    std::unique_ptr<nf::WorkerPool> workers;
+    nf_token session_controller = 0;
+    uint64_t session_generation = 0;
+    uint32_t session_state = NF_SESSION_IDLE;
+    uint32_t session_contexts = 0;
 };
 namespace nf
 {
 std::mutex registry_mutex;
 // Public nf_runtime* values are unique opaque identities, never dereferenced object addresses.
 // State allocations can be reclaimed without making an old identity valid again.
-std::unordered_map<nf_runtime *, std::unique_ptr<nf_runtime>> runtimes;
+struct RuntimeRegistry
+{
+    std::unordered_map<nf_runtime *, std::unique_ptr<nf_runtime>> entries;
+    ~RuntimeRegistry()
+    {
+        // Explicit runtime_destroy performs normal cleanup. DLL detach must never
+        // wait on workers under the Windows loader lock. Failed host shutdown
+        // keeps modules mapped and leaves unfinished states to process cleanup.
+        for (auto &[identity, state] : entries)
+        {
+            (void)identity;
+            state.release();
+        }
+    }
+} runtime_registry;
+auto &runtimes = runtime_registry.entries;
 Context &context(nf_runtime *r, nf_context c, bool allow_closing = false)
 {
     auto i = r->contexts.find(c);
@@ -296,34 +320,38 @@ nf_status NF_CALL destroy(nf_runtime *r)
     auto state = entry->second.get();
     if (state->thread != std::this_thread::get_id())
         return NF_E_THREAD;
-    if (!state->contexts.empty() || state->active_calls)
+    if (!state->contexts.empty() || state->active_calls || state->session_controller)
         return NF_E_BUSY;
     runtimes.erase(entry);
+    return NF_OK;
+}
+nf_status create_context(nf_runtime *r, nf_str id, nf_context *out, uint64_t generation = 0)
+{
+    if (!out)
+        fail(NF_E_ARGUMENT, "null context output");
+    auto n = name(id);
+    if (r->contexts.size() >= 1024)
+        fail(NF_E_LIMIT, "too many contexts");
+    for (auto &[k, c] : r->contexts)
+    {
+        (void)k;
+        if (c.id == n)
+            fail(NF_E_CONFLICT, "duplicate active mod ID");
+    }
+    auto t = token();
+    auto [entry, inserted] = r->contexts.emplace(t, Context{n});
+    (void)inserted;
+    entry->second.session_generation = generation;
+    if (generation)
+        ++r->session_contexts;
+    *out = t;
     return NF_OK;
 }
 nf_status NF_CALL context_create(nf_runtime *r, nf_str id, nf_context *out)
 {
     if (out)
         *out = 0;
-    return guard(r,
-                 [&](nf_runtime *r) -> nf_status
-                 {
-                     if (!out)
-                         fail(NF_E_ARGUMENT, "null context output");
-                     auto n = name(id);
-                     if (r->contexts.size() >= 1024)
-                         fail(NF_E_LIMIT, "too many contexts");
-                     for (auto &[k, c] : r->contexts)
-                     {
-                         (void)k;
-                         if (c.id == n)
-                             fail(NF_E_CONFLICT, "duplicate active mod ID");
-                     }
-                     auto t = token();
-                     r->contexts.emplace(t, Context{n});
-                     *out = t;
-                     return NF_OK;
-                 });
+    return guard(r, [&](nf_runtime *r) -> nf_status { return create_context(r, id, out); });
 }
 void erase_lease(nf_runtime *r, std::map<nf_token, Lease>::iterator i)
 {
@@ -348,78 +376,215 @@ void unlink_task(nf_runtime *r, Task &task)
     task.queued = false;
     --r->queue_size;
 }
+nf_status close_context(nf_runtime *r, nf_context c, bool wait)
+{
+    auto &owner = context(r, c, true);
+    owner.closing = true;
+    if (r->workers)
+    {
+        if (wait)
+            r->workers->close(c);
+        else
+            r->workers->request_close(c);
+    }
+    for (auto i = r->functions.begin(); i != r->functions.end();)
+        if (i->second.owner == c)
+        {
+            r->function_names.erase(i->second.name);
+            i = r->functions.erase(i);
+        }
+        else
+            ++i;
+    for (auto i = r->results.begin(); i != r->results.end();)
+        if (i->second.owner == c)
+        {
+            r->result_bytes -= i->second.value.storage.size();
+            i = r->results.erase(i);
+        }
+        else
+            ++i;
+    for (auto i = r->subscriptions.begin(); i != r->subscriptions.end();)
+        if (i->second.owner == c)
+        {
+            r->event_routes.remove(i->second.name, i->first);
+            i = r->subscriptions.erase(i);
+        }
+        else
+            ++i;
+    for (auto i = r->tasks.begin(); i != r->tasks.end();)
+        if (i->second.owner == c)
+        {
+            unlink_task(r, i->second);
+            i = r->tasks.erase(i);
+        }
+        else
+            ++i;
+    for (auto &[t, s] : r->services)
+    {
+        (void)t;
+        if (s.owner == c)
+            s.visible = false;
+    }
+    for (auto i = r->leases.begin(); i != r->leases.end();)
+        if (i->second.owner == c)
+        {
+            auto old = i++;
+            erase_lease(r, old);
+        }
+        else
+            ++i;
+    return NF_OK;
+}
 nf_status NF_CALL context_close(nf_runtime *r, nf_context c)
 {
-    return guard(r,
-                 [&](nf_runtime *r) -> nf_status
-                 {
-                     auto &owner = context(r, c, true);
-                     if (owner.closing)
-                         return NF_OK;
-                     owner.closing = true;
-                     for (auto i = r->functions.begin(); i != r->functions.end();)
-                         if (i->second.owner == c)
-                         {
-                             r->function_names.erase(i->second.name);
-                             i = r->functions.erase(i);
-                         }
-                         else
-                             ++i;
-                     for (auto i = r->results.begin(); i != r->results.end();)
-                         if (i->second.owner == c)
-                         {
-                             r->result_bytes -= i->second.value.storage.size();
-                             i = r->results.erase(i);
-                         }
-                         else
-                             ++i;
-                     for (auto i = r->subscriptions.begin(); i != r->subscriptions.end();)
-                         if (i->second.owner == c)
-                         {
-                             r->event_routes.remove(i->second.name, i->first);
-                             i = r->subscriptions.erase(i);
-                         }
-                         else
-                             ++i;
-                     for (auto i = r->tasks.begin(); i != r->tasks.end();)
-                         if (i->second.owner == c)
-                         {
-                             unlink_task(r, i->second);
-                             i = r->tasks.erase(i);
-                         }
-                         else
-                             ++i;
-                     for (auto &[t, s] : r->services)
-                     {
-                         (void)t;
-                         if (s.owner == c)
-                             s.visible = false;
-                     }
-                     for (auto i = r->leases.begin(); i != r->leases.end();)
-                         if (i->second.owner == c)
-                         {
-                             auto old = i++;
-                             erase_lease(r, old);
-                         }
-                         else
-                             ++i;
-                     return NF_OK;
-                 });
+    return guard(r, [&](nf_runtime *state) { return close_context(state, c, true); });
+}
+nf_status release_context(nf_runtime *r, nf_context c)
+{
+    auto &owner = context(r, c, true);
+    if (!owner.closing)
+        fail(NF_E_STATE, "close context before releasing");
+    if (owner.executing || owner.pins)
+        fail(NF_E_BUSY, "context has executing callbacks or service leases");
+    if (r->workers)
+    {
+        auto jobs = r->workers->stats(c);
+        if (jobs.queued || jobs.running || jobs.ready)
+            fail(NF_E_BUSY, "context still owns worker jobs");
+    }
+    std::erase_if(r->services, [&](auto &v) { return v.second.owner == c; });
+    if (owner.session_generation)
+        --r->session_contexts;
+    r->contexts.erase(c);
+    return NF_OK;
 }
 nf_status NF_CALL context_release(nf_runtime *r, nf_context c)
 {
+    return guard(r, [&](nf_runtime *state) { return release_context(state, c); });
+}
+void session_controller(nf_runtime *r, nf_token controller)
+{
+    if (!controller || controller != r->session_controller)
+        fail(NF_E_HANDLE, "expired or foreign session controller");
+}
+nf_status NF_CALL session_claim(nf_runtime *r, nf_token *out)
+{
+    if (out)
+        *out = 0;
     return guard(r,
-                 [&](nf_runtime *r) -> nf_status
+                 [&](nf_runtime *state) -> nf_status
                  {
-                     auto &owner = context(r, c, true);
-                     if (!owner.closing)
-                         fail(NF_E_STATE, "close context before releasing");
-                     if (owner.executing || owner.pins)
-                         fail(NF_E_BUSY, "context has executing callbacks or service leases");
-                     std::erase_if(r->services, [&](auto &v) { return v.second.owner == c; });
-                     r->contexts.erase(c);
+                     if (!out)
+                         return NF_E_ARGUMENT;
+                     if (state->session_controller)
+                         return NF_E_CONFLICT;
+                     state->session_controller = token();
+                     *out = state->session_controller;
                      return NF_OK;
                  });
+}
+nf_status NF_CALL session_release(nf_runtime *r, nf_token controller)
+{
+    return guard(r,
+                 [&](nf_runtime *state) -> nf_status
+                 {
+                     session_controller(state, controller);
+                     if (state->session_state != NF_SESSION_IDLE)
+                         return NF_E_BUSY;
+                     state->session_controller = 0;
+                     return NF_OK;
+                 });
+}
+nf_status NF_CALL session_begin(nf_runtime *r, nf_token controller, uint64_t *out)
+{
+    if (out)
+        *out = 0;
+    return guard(r,
+                 [&](nf_runtime *state) -> nf_status
+                 {
+                     if (!out)
+                         return NF_E_ARGUMENT;
+                     session_controller(state, controller);
+                     if (state->session_state != NF_SESSION_IDLE)
+                         return NF_E_STATE;
+                     if (state->session_generation == UINT64_MAX)
+                         return NF_E_LIMIT;
+                     ++state->session_generation;
+                     state->session_state = NF_SESSION_ACTIVE;
+                     *out = state->session_generation;
+                     return NF_OK;
+                 });
+}
+nf_status NF_CALL session_context_create(nf_runtime *r, nf_str id, nf_context *out)
+{
+    if (out)
+        *out = 0;
+    return guard(r,
+                 [&](nf_runtime *state) -> nf_status
+                 {
+                     if (!out)
+                         return NF_E_ARGUMENT;
+                     if (state->session_state != NF_SESSION_ACTIVE)
+                         return NF_E_STATE;
+                     return create_context(state, id, out, state->session_generation);
+                 });
+}
+nf_status NF_CALL session_end(nf_runtime *r, nf_token controller)
+{
+    return guard(r,
+                 [&](nf_runtime *state) -> nf_status
+                 {
+                     session_controller(state, controller);
+                     if (state->session_state == NF_SESSION_IDLE)
+                         return NF_OK;
+                     state->session_state = NF_SESSION_CLOSING;
+                     // Close every consumer before testing provider pins or retiring storage.
+                     for (auto &[id, owner] : state->contexts)
+                         if (owner.session_generation)
+                             close_context(state, id, false);
+                     bool busy = false;
+                     for (auto entry = state->contexts.begin(); entry != state->contexts.end();)
+                     {
+                         auto current = entry++;
+                         const auto &owner = current->second;
+                         if (!owner.session_generation)
+                             continue;
+                         bool jobs_active = false;
+                         if (state->workers)
+                         {
+                             auto stats = state->workers->stats(current->first);
+                             jobs_active = stats.queued || stats.running || stats.ready;
+                         }
+                         if (owner.executing || owner.pins || jobs_active)
+                             busy = true;
+                         else
+                             release_context(state, current->first);
+                     }
+                     if (busy)
+                         return NF_E_BUSY;
+                     state->session_state = NF_SESSION_IDLE;
+                     return NF_OK;
+                 });
+}
+nf_status NF_CALL session_info(nf_runtime *r, nf_session_info *out)
+{
+    return guard(r,
+                 [&](nf_runtime *state) -> nf_status
+                 {
+                     if (!out || out->struct_size != sizeof(*out))
+                         return NF_E_ARGUMENT;
+                     *out = {sizeof(*out), state->session_state, state->session_contexts, 0,
+                             state->session_generation};
+                     return NF_OK;
+                 });
+}
+const nf_session_api &session_api()
+{
+    static const nf_session_api api{sizeof(nf_session_api), NF_SESSION_ABI_VERSION,
+                                    session_claim,          session_release,
+                                    session_begin,          session_end,
+                                    session_context_create, session_info};
+    return api;
 }
 nf_status NF_CALL capability_query(nf_runtime *r, nf_str key, nf_capability *out)
 {
@@ -434,6 +599,9 @@ nf_status NF_CALL capability_query(nf_runtime *r, nf_str key, nf_capability *out
                          return NF_E_UNAVAILABLE;
                      out->version = i->second;
                      out->implemented = 1;
+                     if (name(key) == "nf.jobs" || name(key) == "nf.values.data" ||
+                         name(key) == "nf.values.math" || name(key) == "nf.sessions")
+                         out->offline_tested = 1;
                      return NF_OK;
                  });
 }
@@ -922,7 +1090,7 @@ nf_status NF_CALL typed_register(nf_runtime *runtime, nf_context owner, nf_str k
                      context(r, owner);
                      if (!out || !fn || !signature ||
                          signature->struct_size != sizeof(*signature) || signature->reserved ||
-                         signature->result_kind > NF_VALUE_BYTES ||
+                         signature->result_kind > NF_VALUE_COLOR ||
                          signature->argument_count > 32 ||
                          (!signature->argument_kinds && signature->argument_count))
                          fail(NF_E_ARGUMENT, "invalid typed function signature");
@@ -935,7 +1103,7 @@ nf_status NF_CALL typed_register(nf_runtime *runtime, nf_context owner, nf_str k
                      for (uint32_t i = 0; i < signature->argument_count; ++i)
                      {
                          auto kind = signature->argument_kinds[i];
-                         if (!kind || kind > NF_VALUE_BYTES)
+                         if (!kind || kind > NF_VALUE_COLOR)
                              fail(NF_E_ARGUMENT, "invalid typed argument kind");
                          arguments.push_back(kind);
                      }
@@ -1074,40 +1242,40 @@ nf_status NF_CALL typed_invoke(nf_runtime *runtime, nf_context caller, nf_token 
 nf_status NF_CALL typed_read(nf_runtime *runtime, nf_context owner, nf_token id, nf_value *out,
                              void *buffer, uint64_t capacity, uint64_t *needed)
 {
-    return guard(runtime,
-                 [&](nf_runtime *r) -> nf_status
-                 {
-                     context(r, owner, true);
-                     if (!out || out->struct_size != sizeof(*out) || !needed)
-                         fail(NF_E_ARGUMENT, "invalid typed result buffer/structure");
-                     auto entry = r->results.find(id);
-                     if (entry == r->results.end())
-                         return NF_E_HANDLE;
-                     if (entry->second.owner != owner)
-                         return NF_E_OWNER;
-                     auto &value = entry->second.value;
-                     bool text = value.value.kind == NF_VALUE_UTF8,
-                          bytes = value.value.kind == NF_VALUE_BYTES;
-                     *needed = text || bytes ? value.storage.size() + (text ? 1 : 0) : 0;
-                     if (capacity < *needed || (!buffer && *needed))
-                         return NF_E_BUFFER;
-                     auto result = value.value;
-                     if (text || bytes)
-                     {
-                         if (!value.storage.empty())
-                             std::memcpy(buffer, value.storage.data(), value.storage.size());
-                         if (text)
-                         {
-                             static_cast<char *>(buffer)[value.storage.size()] = '\0';
-                             result.as.text = {static_cast<const char *>(buffer),
-                                               value.storage.size()};
-                         }
-                         else
-                             result.as.bytes = {buffer, value.storage.size()};
-                     }
-                     *out = result;
-                     return NF_OK;
-                 });
+    return guard(
+        runtime,
+        [&](nf_runtime *r) -> nf_status
+        {
+            context(r, owner, true);
+            if (!out || out->struct_size != sizeof(*out) || !needed)
+                fail(NF_E_ARGUMENT, "invalid typed result buffer/structure");
+            auto entry = r->results.find(id);
+            if (entry == r->results.end())
+                return NF_E_HANDLE;
+            if (entry->second.owner != owner)
+                return NF_E_OWNER;
+            auto &value = entry->second.value;
+            bool text = value.value.kind == NF_VALUE_UTF8 || value.value.kind == NF_VALUE_DATA,
+                 bytes = value.value.kind == NF_VALUE_BYTES;
+            *needed = text || bytes ? value.storage.size() + (text ? 1 : 0) : 0;
+            if (capacity < *needed || (!buffer && *needed))
+                return NF_E_BUFFER;
+            auto result = value.value;
+            if (text || bytes)
+            {
+                if (!value.storage.empty())
+                    std::memcpy(buffer, value.storage.data(), value.storage.size());
+                if (text)
+                {
+                    static_cast<char *>(buffer)[value.storage.size()] = '\0';
+                    result.as.text = {static_cast<const char *>(buffer), value.storage.size()};
+                }
+                else
+                    result.as.bytes = {buffer, value.storage.size()};
+            }
+            *out = result;
+            return NF_OK;
+        });
 }
 nf_status NF_CALL typed_release(nf_runtime *runtime, nf_context owner, nf_token id)
 {
@@ -1144,13 +1312,106 @@ const nf_typed_api &typed_api()
         typed_resolve,        typed_invoke,         typed_read,    typed_release,  typed_stats};
     return table;
 }
+nf_status NF_CALL jobs_submit(nf_runtime *r, nf_context c, nf_job_work_fn work,
+                              nf_job_complete_fn complete, void *user, nf_bytes input,
+                              uint64_t capacity, nf_token *out)
+{
+    if (out)
+        *out = 0;
+    return guard(r,
+                 [&](nf_runtime *state) -> nf_status
+                 {
+                     context(state, c);
+                     if (!out || !work || !complete || (!input.data && input.size))
+                         return NF_E_ARGUMENT;
+                     if (input.size > 65536 || capacity > 65536)
+                         return NF_E_LIMIT;
+                     if (!state->workers)
+                         state->workers = std::make_unique<WorkerPool>();
+                     auto id = token();
+                     auto status =
+                         state->workers->submit(id, c, work, complete, user, input, capacity);
+                     if (status == NF_OK)
+                         *out = id;
+                     return status;
+                 });
+}
+nf_status NF_CALL jobs_cancel(nf_runtime *r, nf_context c, nf_token id)
+{
+    return guard(r,
+                 [&](nf_runtime *state) -> nf_status
+                 {
+                     context(state, c, true);
+                     return state->workers ? state->workers->cancel(c, id) : NF_E_HANDLE;
+                 });
+}
+nf_status NF_CALL jobs_stats(nf_runtime *r, nf_context c, nf_job_stats *out)
+{
+    return guard(r,
+                 [&](nf_runtime *state) -> nf_status
+                 {
+                     context(state, c, true);
+                     if (!out || out->struct_size != sizeof(*out))
+                         return NF_E_ARGUMENT;
+                     *out = state->workers ? state->workers->stats(c)
+                                           : nf_job_stats{sizeof(*out), 0, 0, 0, 0};
+                     return NF_OK;
+                 });
+}
+uint32_t NF_CALL jobs_cancel_requested(const nf_job_cancel *cancel)
+{
+    return !cancel || cancel->requested.load() ? 1u : 0u;
+}
+nf_status NF_CALL jobs_pump(nf_runtime *r, uint32_t maximum, uint32_t *ran)
+{
+    if (ran)
+        *ran = 0;
+    return guard(
+        r,
+        [&](nf_runtime *state) -> nf_status
+        {
+            if (!ran || maximum > 4096)
+                return NF_E_ARGUMENT;
+            if (state->pumping_jobs)
+                return NF_E_STATE;
+            struct Pump
+            {
+                bool &flag;
+                Pump(bool &v) : flag(v) { flag = true; }
+                ~Pump() { flag = false; }
+            } pumping(state->pumping_jobs);
+            if (!state->workers)
+                return NF_OK;
+            auto selected = state->workers->ready(maximum);
+            bool good = true;
+            for (auto id : selected)
+            {
+                auto job = state->workers->take(id);
+                if (!job)
+                    continue;
+                nf_bytes result{job->used ? job->output.data() : nullptr, job->used};
+                if (!invoke(state, job->owner,
+                            [&] { job->complete(job->owner, id, job->status, result, job->user); }))
+                    good = false;
+                ++*ran;
+            }
+            return good ? NF_OK : NF_E_CALLBACK;
+        });
+}
+const nf_jobs_api &jobs_api()
+{
+    static const nf_jobs_api table{sizeof(nf_jobs_api),  NF_JOBS_ABI_VERSION, jobs_submit,
+                                   jobs_cancel,          jobs_pump,           jobs_stats,
+                                   jobs_cancel_requested};
+    return table;
+}
 const nf_api &kernel_api()
 {
     static const nf_api api = {sizeof(nf_api),
                                NF_ABI_VERSION,
                                0,
                                1,
-                               8,
+                               29,
                                0,
                                create,
                                destroy,

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NEONFORGE identity-only Steam baseline",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "game", "platform", "steam_build_id", "product_version", "executable_sha256", "address_metadata_sha256", "engine_adapter_ready", "game_tested", "status"],
+  "properties": {
+    "format": {"type": "integer", "const": 1},
+    "game": {"const": "Cyberpunk 2077"},
+    "platform": {"const": "windows-x64-steam"},
+    "steam_build_id": {"type": "string", "pattern": "^[1-9][0-9]{0,19}$", "description": "Canonical positive decimal uint64, less than 18446744073709551616."},
+    "product_version": {"type": "string", "maxLength": 32, "pattern": "^(0|[1-9][0-9]{0,4})(\\.(0|[1-9][0-9]{0,4})){1,3}$", "description": "Two to four canonical components, each at most 65535."},
+    "executable_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "address_metadata_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "engine_adapter_ready": {"type": "boolean", "const": false},
+    "game_tested": {"type": "boolean", "const": false},
+    "status": {"type": "string", "minLength": 1, "maxLength": 256, "pattern": "^[^\\u0000-\\u001f\\u007f]+$"}
+  },
+  "$comment": "The parser also enforces 16 KiB UTF-8 input, unique keys, finite JSON, strict numeric types and scalar UTF-8 text. Schema descriptions state numeric string limits. No accepted baseline authorizes activation."
+}

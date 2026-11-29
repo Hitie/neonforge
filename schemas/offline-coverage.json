@@ -1,0 +1,2199 @@
+{
+  "format": 1,
+  "scope": "offline-foundations",
+  "engine_qualified": false,
+  "capabilities": [
+    {
+      "id": "HOST-01",
+      "title": "Windows x64 bootstrap and teardown",
+      "offline": {
+        "state": "partial",
+        "scope": "Original callback-slot surrogate and actual thread-directed DLL loading/cleanup in an original hidden-window process; game attachment and launch/exit acceptance pending.",
+        "sources": [
+          "src/bootstrap.cpp",
+          "include/neonforge/bootstrap.h",
+          "src/window_bootstrap.cpp",
+          "src/window_file_identity.hpp",
+          "tools/window_control.py",
+          "tools/window_identity.py"
+        ],
+        "tests": [
+          "bootstrap_behavior",
+          "bootstrap_example",
+          "window_bridge_behavior",
+          "window_controller_behavior",
+          "window_identity_behavior"
+        ],
+        "docs": [
+          "docs/bootstrap-harness.md",
+          "docs/window-bridge.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Launch the exact supported executable into the menu, then exit cleanly in 20 repeated runs."
+      }
+    },
+    {
+      "id": "HOST-02",
+      "title": "Versioned C ABI and feature negotiation",
+      "offline": {
+        "state": "covered",
+        "scope": "Versioned C ABI, negotiated extensions, original DLL fixtures and previously built-client checks; engine-loaded acceptance pending.",
+        "sources": [
+          "src/kernel.cpp",
+          "src/typed_values.hpp",
+          "include/neonforge/typed.h",
+          "include/neonforge/session.h",
+          "src/identity_source.hpp"
+        ],
+        "tests": [
+          "typed_behavior",
+          "typed_example",
+          "data_values_example",
+          "math_values_example",
+          "session_behavior",
+          "session_example",
+          "session_host_behavior"
+        ],
+        "docs": [
+          "docs/typed-calls.md",
+          "docs/compound-values.md",
+          "docs/math-values.md",
+          "docs/sessions.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Load an older compatible example plugin; reject an incompatible ABI without entering its code."
+      }
+    },
+    {
+      "id": "HOST-03",
+      "title": "Plugin discovery, load and dependency ordering",
+      "offline": {
+        "state": "covered",
+        "scope": "Standalone discovery and deterministic dependency/capability preflight; engine lifecycle integration pending.",
+        "sources": [
+          "src/manifest.cpp",
+          "src/host.cpp"
+        ],
+        "tests": [
+          "package_behavior",
+          "host_integration"
+        ],
+        "docs": [
+          "docs/api.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Run a three-plugin dependency chain; report a missing dependency and a cycle by name."
+      }
+    },
+    {
+      "id": "HOST-04",
+      "title": "Plugin lifecycle and engine-ready stages",
+      "offline": {
+        "state": "partial",
+        "scope": "Standalone startup/frame/shutdown and controller-driven owned session generations, nonblocking cancellation/drain and safe native shutdown; engine allocator/RTTI stages and real game-session routing pending.",
+        "sources": [
+          "src/bootstrap.cpp",
+          "include/neonforge/bootstrap.h",
+          "include/neonforge/session.h",
+          "src/kernel.cpp",
+          "src/identity_source.hpp",
+          "src/script_host.hpp",
+          "src/script_host.cpp"
+        ],
+        "tests": [
+          "bootstrap_behavior",
+          "bootstrap_example",
+          "session_behavior",
+          "session_example",
+          "session_host_behavior",
+          "script_session_behavior",
+          "script_session_host_behavior"
+        ],
+        "docs": [
+          "docs/bootstrap-harness.md",
+          "docs/sessions.md",
+          "docs/lua-sessions.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Prove init, engine-ready, session, shutdown order; no engine access before allocator/RTTI readiness."
+      }
+    },
+    {
+      "id": "HOST-05",
+      "title": "Native engine type registration",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Register one original engine-visible type and construct/use/dispose it through the game VM."
+      }
+    },
+    {
+      "id": "HOST-06",
+      "title": "Native function and game-state callbacks",
+      "offline": {
+        "state": "partial",
+        "scope": "Owned native/Lua function calls and value transport; game VM invocation pending.",
+        "sources": [
+          "src/kernel.cpp",
+          "src/typed_values.hpp",
+          "include/neonforge/typed.h"
+        ],
+        "tests": [
+          "typed_behavior",
+          "typed_example",
+          "data_values_example",
+          "math_values_example"
+        ],
+        "docs": [
+          "docs/typed-calls.md",
+          "docs/compound-values.md",
+          "docs/math-values.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Invoke a registered function from a compiled game script and receive a typed result."
+      }
+    },
+    {
+      "id": "HOST-07",
+      "title": "Owned hooks, conflict detection and removal",
+      "offline": {
+        "state": "partial",
+        "scope": "Surrogate callback-slot conflict/restoration only; no machine-code hook chain.",
+        "sources": [
+          "src/bootstrap.cpp",
+          "include/neonforge/bootstrap.h"
+        ],
+        "tests": [
+          "bootstrap_behavior",
+          "bootstrap_example"
+        ],
+        "docs": [
+          "docs/bootstrap-harness.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Install two chained hooks, reject overlapping incompatible patches, and restore original bytes on teardown."
+      }
+    },
+    {
+      "id": "HOST-08",
+      "title": "Build identification and validated address resolution",
+      "offline": {
+        "state": "research",
+        "scope": "Read-only build/PE/address evidence; no validated engine function signature map. Original-window image/Core hashes, x64 file identity and controller/window/thread refusals are tested separately; no engine addresses are enabled. Original native PE section/export spans and forwarder classification are checked on synthetic bytes and original SDK binaries only; static metadata never authorizes activation. Strict offline symbol contracts bind exact image identity, direct selectors, declared permissions and selected byte hashes; every report remains nonactivating. Bounded v1 runtime-function/unwind structure and chain evidence is available for original offline images, without stack/handler execution or engine authority. Bounded ordinary import/IAT and ABS/DIR64 structural metadata is checked on original offline images, with no dependency resolution or relocation writes.",
+        "sources": [
+          "tools/game_audit.py",
+          "src/window_bootstrap.cpp",
+          "src/window_file_identity.hpp",
+          "tools/window_identity.py",
+          "tools/adapter_policy.py",
+          "include/neonforge/image.hpp",
+          "src/image_model.cpp",
+          "src/image_cli.cpp",
+          "src/image_file.cpp",
+          "src/image_contract.hpp",
+          "src/image_contract.cpp",
+          "include/neonforge/unwind.hpp",
+          "src/image_unwind.cpp",
+          "src/image_bytes.hpp",
+          "include/neonforge/linkage.hpp",
+          "src/image_linkage.cpp"
+        ],
+        "tests": [
+          "game_audit_behavior",
+          "window_bridge_behavior",
+          "window_identity_behavior",
+          "adapter_policy_behavior",
+          "image_behavior",
+          "image_cli_behavior",
+          "image_contract_behavior",
+          "symbol_contract_behavior",
+          "unwind_behavior",
+          "unwind_cli_behavior",
+          "linkage_behavior",
+          "linkage_cli_behavior"
+        ],
+        "docs": [
+          "docs/design/offline-readiness.md",
+          "docs/window-bridge.md",
+          "docs/adapter-policy.md",
+          "docs/image-metadata.md",
+          "docs/symbol-contracts.md",
+          "docs/unwind-metadata.md",
+          "docs/linkage-metadata.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Accept the scanned build; reject a changed executable or ambiguous hash with no engine writes."
+      }
+    },
+    {
+      "id": "HOST-09",
+      "title": "Thread dispatch, async jobs and cancellation",
+      "offline": {
+        "state": "partial",
+        "scope": "Owned workers and creating-thread completions/cancellation, including standalone session-bound work and busy drain; engine-thread and real game-session routing pending.",
+        "sources": [
+          "src/worker_pool.cpp",
+          "src/kernel.cpp",
+          "include/neonforge/jobs.h",
+          "include/neonforge/session.h",
+          "src/identity_source.hpp"
+        ],
+        "tests": [
+          "jobs_behavior",
+          "jobs_host_behavior",
+          "runtime_longevity",
+          "session_behavior",
+          "session_example",
+          "session_host_behavior"
+        ],
+        "docs": [
+          "docs/worker-jobs.md",
+          "docs/sessions.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Send a worker result to the main thread; cancel pending work at session end without a stale callback."
+      }
+    },
+    {
+      "id": "HOST-10",
+      "title": "Per-plugin diagnostics, metrics and bounded logs",
+      "offline": {
+        "state": "covered",
+        "scope": "Standalone attributed bounded logs, callback metrics and resource counters; live acceptance pending.",
+        "sources": [
+          "src/kernel.cpp",
+          "include/neonforge/api.h"
+        ],
+        "tests": [
+          "kernel_behavior",
+          "host_integration"
+        ],
+        "docs": [
+          "docs/api.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Attribute an error to the plugin and rotate logs under a repeated-error workload."
+      }
+    },
+    {
+      "id": "LUA-01",
+      "title": "Embedded Lua environment per mod",
+      "offline": {
+        "state": "covered",
+        "scope": "Isolated per-mod Lua globals/modules and bounded execution outside the game.",
+        "sources": [
+          "src/script_host.cpp",
+          "src/script_data.cpp",
+          "src/script_math.cpp",
+          "src/script_host.hpp"
+        ],
+        "tests": [
+          "script_behavior",
+          "script_integration",
+          "script_quotas",
+          "script_session_behavior",
+          "script_session_host_behavior"
+        ],
+        "docs": [
+          "docs/scripting.md",
+          "docs/lua-sessions.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Two mods with identical globals cannot overwrite each other's state; module loading remains mod-local."
+      }
+    },
+    {
+      "id": "LUA-02",
+      "title": "Game reflection calls and typed values",
+      "offline": {
+        "state": "partial",
+        "scope": "Primitive, data and inline math transport; refs/weak refs/variants/engine reflection pending.",
+        "sources": [
+          "src/kernel.cpp",
+          "src/typed_values.hpp",
+          "include/neonforge/typed.h"
+        ],
+        "tests": [
+          "typed_behavior",
+          "typed_example",
+          "data_values_example",
+          "math_values_example"
+        ],
+        "docs": [
+          "docs/typed-calls.md",
+          "docs/compound-values.md",
+          "docs/math-values.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Round-trip names, IDs, vectors, enums, arrays, refs, weak refs, variants and nulls without corruption."
+      }
+    },
+    {
+      "id": "LUA-03",
+      "title": "Lifecycle, frame, draw and overlay callbacks",
+      "offline": {
+        "state": "partial",
+        "scope": "Standalone host events and explicit native-generation Lua scopes, including callback/task/function retirement; real game/menu/frame/draw adapters pending.",
+        "sources": [
+          "src/script_host.cpp",
+          "src/script_data.cpp",
+          "src/script_math.cpp",
+          "src/script_host.hpp"
+        ],
+        "tests": [
+          "script_behavior",
+          "script_integration",
+          "script_quotas",
+          "script_session_behavior",
+          "script_session_host_behavior"
+        ],
+        "docs": [
+          "docs/scripting.md",
+          "docs/lua-sessions.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Check callback sequence across menu, load, pause, resume, reload and exit."
+      }
+    },
+    {
+      "id": "LUA-04",
+      "title": "Keyboard, mouse and controller bindings",
+      "offline": {
+        "state": "partial",
+        "scope": "Offline physical-key schemas, rebinding and conflict checks; hardware mouse/controller/game capture pending.",
+        "sources": [
+          "src/developer_model.cpp",
+          "src/developer_preview.cpp"
+        ],
+        "tests": [
+          "developer_behavior",
+          "developer_cli_behavior",
+          "developer_preview_behavior"
+        ],
+        "docs": [
+          "docs/developer-console.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Bind press, release, held and axis input, resolve a conflict, and retain remapped settings."
+      }
+    },
+    {
+      "id": "LUA-05",
+      "title": "Before/after observers and function replacements",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Observe a method and replace another with a reversible, ordered chain; test return values and recursion."
+      }
+    },
+    {
+      "id": "LUA-06",
+      "title": "Dynamic proxy implementations",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Supply a script callback for a supported game interface and release it at session end."
+      }
+    },
+    {
+      "id": "LUA-07",
+      "title": "Console, command history and command registry",
+      "offline": {
+        "state": "partial",
+        "scope": "Offline schema command registry and diagnostics; persistent history and game console pending.",
+        "sources": [
+          "src/developer_model.cpp",
+          "src/developer_preview.cpp"
+        ],
+        "tests": [
+          "developer_behavior",
+          "developer_cli_behavior",
+          "developer_preview_behavior"
+        ],
+        "docs": [
+          "docs/developer-console.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Execute a command, see source-attributed errors, and restore history after restart."
+      }
+    },
+    {
+      "id": "LUA-08",
+      "title": "Immediate developer UI and widget/input capture",
+      "offline": {
+        "state": "partial",
+        "scope": "Offline browser workbench/controller prototype; visual acceptance policy-blocked and native draw/capture pending.",
+        "sources": [
+          "src/developer_model.cpp",
+          "src/developer_preview.cpp"
+        ],
+        "tests": [
+          "developer_behavior",
+          "developer_cli_behavior",
+          "developer_preview_behavior"
+        ],
+        "docs": [
+          "docs/developer-console.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Draw controls and text, interact with them, then prove game input resumes when the overlay closes."
+      }
+    },
+    {
+      "id": "LUA-09",
+      "title": "Database read/edit tools",
+      "offline": {
+        "state": "partial",
+        "scope": "Original database tooling exists; Lua database API and live database access pending.",
+        "sources": [
+          "src/data_model.cpp",
+          "src/data_values.cpp",
+          "src/data_project.cpp",
+          "src/data_authoring.cpp",
+          "src/data_session.cpp"
+        ],
+        "tests": [
+          "data_behavior",
+          "data_cli_behavior",
+          "data_authoring_behavior",
+          "data_store_behavior"
+        ],
+        "docs": [
+          "docs/data-model.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Inspect and change a typed database value; detect a type error and restore the previous value."
+      }
+    },
+    {
+      "id": "LUA-10",
+      "title": "Safe script reload and callback cleanup",
+      "offline": {
+        "state": "covered",
+        "scope": "Owned normal/session Lua cleanup, stale handles, scoped fault/reload/unload and mixed-language transition models; real engine observer and game reload acceptance pending.",
+        "sources": [
+          "src/script_host.cpp",
+          "src/script_data.cpp",
+          "src/script_math.cpp",
+          "src/script_host.hpp"
+        ],
+        "tests": [
+          "script_behavior",
+          "script_integration",
+          "script_quotas",
+          "script_session_behavior",
+          "script_session_host_behavior"
+        ],
+        "docs": [
+          "docs/scripting.md",
+          "docs/lua-sessions.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Reload 100 times; callbacks and references remain bounded and old code is not called."
+      }
+    },
+    {
+      "id": "LUA-11",
+      "title": "Per-mod storage, filesystem and inter-mod services",
+      "offline": {
+        "state": "partial",
+        "scope": "Owned JSON settings, mod-local read-only modules and typed inter-mod calls; general filesystem/versioned service surface pending.",
+        "sources": [
+          "src/script_host.cpp",
+          "src/script_data.cpp",
+          "src/script_math.cpp"
+        ],
+        "tests": [
+          "script_behavior",
+          "script_integration",
+          "script_quotas"
+        ],
+        "docs": [
+          "docs/scripting.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Persist an owned file, reject path escape, and call a versioned service exported by another mod."
+      }
+    },
+    {
+      "id": "LUA-12",
+      "title": "Opt-in game patches",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Enable and disable each explicitly listed patch independently; confirm no unrelated setting changes."
+      }
+    },
+    {
+      "id": "DB-01",
+      "title": "Read, set, create, clone and delete records/flats",
+      "offline": {
+        "state": "covered",
+        "scope": "Original in-process records/flats CRUD/clone and snapshots; no live database writes.",
+        "sources": [
+          "src/data_model.cpp",
+          "src/data_values.cpp",
+          "src/data_project.cpp",
+          "src/data_authoring.cpp",
+          "src/data_session.cpp"
+        ],
+        "tests": [
+          "data_behavior",
+          "data_cli_behavior",
+          "data_authoring_behavior",
+          "data_store_behavior"
+        ],
+        "docs": [
+          "docs/data-model.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Create and clone an original item record; inspect it in the running game and roll it back."
+      }
+    },
+    {
+      "id": "DB-02",
+      "title": "Type-safe scalar and compound values",
+      "offline": {
+        "state": "covered",
+        "scope": "Original scalar/compound/enum/array domain validation and exact integers.",
+        "sources": [
+          "src/data_model.cpp",
+          "src/data_values.cpp",
+          "src/data_project.cpp",
+          "src/data_authoring.cpp",
+          "src/data_session.cpp"
+        ],
+        "tests": [
+          "data_behavior",
+          "data_cli_behavior",
+          "data_authoring_behavior",
+          "data_store_behavior"
+        ],
+        "docs": [
+          "docs/data-model.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Reject a mismatched scalar; round-trip vector, colour, quaternion, ID, resource and localization values."
+      }
+    },
+    {
+      "id": "DB-03",
+      "title": "Array append, prepend, remove, replace and unique operations",
+      "offline": {
+        "state": "covered",
+        "scope": "Transactional typed array edits, stable ordering and unique operations.",
+        "sources": [
+          "src/data_model.cpp",
+          "src/data_values.cpp",
+          "src/data_project.cpp",
+          "src/data_authoring.cpp",
+          "src/data_session.cpp"
+        ],
+        "tests": [
+          "data_behavior",
+          "data_cli_behavior",
+          "data_authoring_behavior",
+          "data_store_behavior"
+        ],
+        "docs": [
+          "docs/data-model.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Apply competing edits with stable ordering and verify the exact resulting game array."
+      }
+    },
+    {
+      "id": "DB-04",
+      "title": "Original declarative patch format",
+      "offline": {
+        "state": "partial",
+        "scope": "Original declarative patch planning/validation; complete source file/line attribution remains to qualify.",
+        "sources": [
+          "src/data_model.cpp",
+          "src/data_values.cpp",
+          "src/data_project.cpp",
+          "src/data_authoring.cpp",
+          "src/data_session.cpp"
+        ],
+        "tests": [
+          "data_behavior",
+          "data_cli_behavior",
+          "data_authoring_behavior",
+          "data_store_behavior"
+        ],
+        "docs": [
+          "docs/data-model.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Validate, plan and apply an original patch document; show file/line diagnostics for invalid input."
+      }
+    },
+    {
+      "id": "DB-05",
+      "title": "Inline records and reusable templates",
+      "offline": {
+        "state": "covered",
+        "scope": "Original reusable/parameterized templates with collision validation.",
+        "sources": [
+          "src/data_model.cpp",
+          "src/data_values.cpp",
+          "src/data_project.cpp",
+          "src/data_authoring.cpp",
+          "src/data_session.cpp"
+        ],
+        "tests": [
+          "data_behavior",
+          "data_cli_behavior",
+          "data_authoring_behavior",
+          "data_store_behavior"
+        ],
+        "docs": [
+          "docs/data-model.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Expand a parameterized item definition to distinct records without ID collisions."
+      }
+    },
+    {
+      "id": "DB-06",
+      "title": "Inheritance and dependency resolution",
+      "offline": {
+        "state": "covered",
+        "scope": "Original schema/template inheritance and cyclic/missing reference validation.",
+        "sources": [
+          "src/data_model.cpp",
+          "src/data_values.cpp",
+          "src/data_project.cpp",
+          "src/data_authoring.cpp",
+          "src/data_session.cpp"
+        ],
+        "tests": [
+          "data_behavior",
+          "data_cli_behavior",
+          "data_authoring_behavior",
+          "data_store_behavior"
+        ],
+        "docs": [
+          "docs/data-model.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Resolve a three-level inheritance chain and report cyclic or missing references."
+      }
+    },
+    {
+      "id": "DB-07",
+      "title": "Dynamic/script-driven database changes",
+      "offline": {
+        "state": "partial",
+        "scope": "Caller-driven in-process transactions/reload; game stage adapter pending.",
+        "sources": [
+          "src/data_model.cpp",
+          "src/data_values.cpp",
+          "src/data_project.cpp",
+          "src/data_authoring.cpp",
+          "src/data_session.cpp"
+        ],
+        "tests": [
+          "data_behavior",
+          "data_cli_behavior",
+          "data_authoring_behavior",
+          "data_store_behavior"
+        ],
+        "docs": [
+          "docs/data-model.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Apply a change at the documented runtime stage and update the affected record correctly."
+      }
+    },
+    {
+      "id": "DB-08",
+      "title": "Atomic patch transactions and rollback",
+      "offline": {
+        "state": "covered",
+        "scope": "Atomic original-model commits/abort/rollback and checkpoint transactions.",
+        "sources": [
+          "src/data_model.cpp",
+          "src/data_values.cpp",
+          "src/data_project.cpp",
+          "src/data_authoring.cpp",
+          "src/data_session.cpp"
+        ],
+        "tests": [
+          "data_behavior",
+          "data_cli_behavior",
+          "data_authoring_behavior",
+          "data_store_behavior"
+        ],
+        "docs": [
+          "docs/data-model.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Inject a failure halfway through a multi-record batch; prior values remain intact."
+      }
+    },
+    {
+      "id": "DB-09",
+      "title": "Load order, provenance and conflict explanation",
+      "offline": {
+        "state": "covered",
+        "scope": "Original-model ownership/provenance, order and conflict diagnostics.",
+        "sources": [
+          "src/data_model.cpp",
+          "src/data_values.cpp",
+          "src/data_project.cpp",
+          "src/data_authoring.cpp",
+          "src/data_session.cpp"
+        ],
+        "tests": [
+          "data_behavior",
+          "data_cli_behavior",
+          "data_authoring_behavior",
+          "data_store_behavior"
+        ],
+        "docs": [
+          "docs/data-model.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "For two edits to one value, show both owners, order and the resolved result."
+      }
+    },
+    {
+      "id": "DB-10",
+      "title": "Watch/reload, inspection and generated bindings",
+      "offline": {
+        "state": "partial",
+        "scope": "Polling file reload and last-valid checkpoints; live generated schema bindings pending.",
+        "sources": [
+          "src/data_model.cpp",
+          "src/data_values.cpp",
+          "src/data_project.cpp",
+          "src/data_authoring.cpp",
+          "src/data_session.cpp"
+        ],
+        "tests": [
+          "data_behavior",
+          "data_cli_behavior",
+          "data_authoring_behavior",
+          "data_store_behavior"
+        ],
+        "docs": [
+          "docs/data-model.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Reload a valid patch; retain the last valid state on a syntax error; bindings match the live schema."
+      }
+    },
+    {
+      "id": "DB-11",
+      "title": "Original convenience definitions for localization/icons/vendors",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Create a fully usable example item with name, icon and vendor entry using documented NEONFORGE data."
+      }
+    },
+    {
+      "id": "RES-01",
+      "title": "Archive registration and explicit priority",
+      "offline": {
+        "state": "partial",
+        "scope": "Original catalog package ordering/conflicts only; archive mount/priority integration pending.",
+        "sources": [
+          "src/resource_model.cpp",
+          "src/resource_session.cpp"
+        ],
+        "tests": [
+          "resource_behavior",
+          "resource_cli_behavior",
+          "model_qualification"
+        ],
+        "docs": [
+          "docs/resources.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Mount two test archives, resolve a deliberate collision predictably, and show ownership."
+      }
+    },
+    {
+      "id": "RES-02",
+      "title": "Resource existence, asynchronous loading and references",
+      "offline": {
+        "state": "partial",
+        "scope": "Original catalog path/reference validation; async game resource handles pending.",
+        "sources": [
+          "src/resource_model.cpp",
+          "src/resource_session.cpp"
+        ],
+        "tests": [
+          "resource_behavior",
+          "resource_cli_behavior",
+          "model_qualification"
+        ],
+        "docs": [
+          "docs/resources.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Load a valid resource, reject a missing path, cancel a request and release every acquired handle."
+      }
+    },
+    {
+      "id": "RES-03",
+      "title": "Entity factories and original item resources",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Add and spawn an original entity/item without replacing a base archive."
+      }
+    },
+    {
+      "id": "RES-04",
+      "title": "Localized texts, fallback and runtime refresh",
+      "offline": {
+        "state": "covered",
+        "scope": "Original catalog localization/fallback/ownership composition and reload; live display pending.",
+        "sources": [
+          "src/resource_model.cpp",
+          "src/resource_session.cpp"
+        ],
+        "tests": [
+          "resource_behavior",
+          "resource_cli_behavior",
+          "model_qualification"
+        ],
+        "docs": [
+          "docs/resources.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Display original multilingual text and verify a missing-language fallback."
+      }
+    },
+    {
+      "id": "RES-05",
+      "title": "Composable entity/appearance/mesh property edits",
+      "offline": {
+        "state": "partial",
+        "scope": "Generic typed property composition/conflict model; actual entity/appearance/mesh format adapters pending.",
+        "sources": [
+          "src/resource_model.cpp",
+          "src/resource_session.cpp"
+        ],
+        "tests": [
+          "resource_behavior",
+          "resource_cli_behavior",
+          "model_qualification"
+        ],
+        "docs": [
+          "docs/resources.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Apply two non-overlapping edits; explain and reject an incompatible overlap."
+      }
+    },
+    {
+      "id": "RES-06",
+      "title": "Dynamic appearance parameters and fallbacks",
+      "offline": {
+        "state": "partial",
+        "scope": "Original conditional appearance selection/fallback; game body/equipment state integration pending.",
+        "sources": [
+          "src/resource_model.cpp",
+          "src/resource_session.cpp"
+        ],
+        "tests": [
+          "resource_behavior",
+          "resource_cli_behavior",
+          "model_qualification"
+        ],
+        "docs": [
+          "docs/resources.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Resolve an appearance for varied body/arms/feet states and verify a missing-variant fallback."
+      }
+    },
+    {
+      "id": "RES-07",
+      "title": "Material templates and dynamic paths",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Render the intended material in daylight/night and invalidate it after a safe reload."
+      }
+    },
+    {
+      "id": "RES-08",
+      "title": "Component overrides, parts, masks and visual tags",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Equip/remove an original garment and verify intended components in first/third person."
+      }
+    },
+    {
+      "id": "RES-09",
+      "title": "Custom body types and attachment slots",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Equip an item in an original slot; confirm wardrobe and camera transitions."
+      }
+    },
+    {
+      "id": "RES-10",
+      "title": "Character customization options and hair/eyes",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Select original supported options, save/reload and verify appearance persistence."
+      }
+    },
+    {
+      "id": "RES-11",
+      "title": "Animations, resource links and library widgets",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Use a linked resource and animation/widget from an original package without a base-file replacement."
+      }
+    },
+    {
+      "id": "RES-12",
+      "title": "World streaming registration and node mutation",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Stream into/out of an original test block; edit/remove a selected node without nearby collateral changes."
+      }
+    },
+    {
+      "id": "RES-13",
+      "title": "Journals, generated mappins and quest-phase extensions",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Load an original journal/phase addition and verify map display and progression."
+      }
+    },
+    {
+      "id": "RES-14",
+      "title": "Voice, subtitles, lipsync and audio metadata extension",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Play an original test line with matching subtitle and declared audio metadata."
+      }
+    },
+    {
+      "id": "RES-15",
+      "title": "Resource-type patch coverage registry",
+      "offline": {
+        "state": "partial",
+        "scope": "Generic original type/schema catalog only; separate actual resource-format fixtures pending.",
+        "sources": [
+          "src/resource_model.cpp",
+          "src/resource_session.cpp"
+        ],
+        "tests": [
+          "resource_behavior",
+          "resource_cli_behavior",
+          "model_qualification"
+        ],
+        "docs": [
+          "docs/resources.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Keep separate fixtures for ent/app/mesh/material/morphtarget/curves/inkanim/devices/psrep and additional declared types."
+      }
+    },
+    {
+      "id": "RES-16",
+      "title": "Safe resource hot reload and cache invalidation",
+      "offline": {
+        "state": "partial",
+        "scope": "Last-valid original catalog reload/cache identity; live safe-reload type policy pending.",
+        "sources": [
+          "src/resource_model.cpp",
+          "src/resource_session.cpp"
+        ],
+        "tests": [
+          "resource_behavior",
+          "resource_cli_behavior",
+          "model_qualification"
+        ],
+        "docs": [
+          "docs/resources.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Reload a declared safe resource; require a session restart for a resource without verified reload semantics."
+      }
+    },
+    {
+      "id": "VM-01",
+      "title": "Original typed source language and parser",
+      "offline": {
+        "state": "covered",
+        "scope": "Published original base grammar, typed source parser and source diagnostics outside the game.",
+        "sources": [
+          "src/compiler_parse.cpp",
+          "src/compiler_check.cpp",
+          "src/compiler_artifact.cpp",
+          "tools/compiler_workspace.py"
+        ],
+        "tests": [
+          "compiler_behavior",
+          "compiler_cli_behavior",
+          "compiler_cache_behavior",
+          "compiler_workspace_behavior"
+        ],
+        "docs": [
+          "docs/compiler.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Parse a published grammar corpus; malformed input receives precise source spans."
+      }
+    },
+    {
+      "id": "VM-02",
+      "title": "Type checker, overloads and inheritance",
+      "offline": {
+        "state": "partial",
+        "scope": "Original base type checker; overloads and class inheritance pending.",
+        "sources": [
+          "src/compiler_parse.cpp",
+          "src/compiler_check.cpp",
+          "src/compiler_artifact.cpp",
+          "tools/compiler_workspace.py"
+        ],
+        "tests": [
+          "compiler_behavior",
+          "compiler_cli_behavior",
+          "compiler_cache_behavior",
+          "compiler_workspace_behavior"
+        ],
+        "docs": [
+          "docs/compiler.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Accept valid overload/inheritance cases and reject ambiguous or incompatible calls."
+      }
+    },
+    {
+      "id": "VM-03",
+      "title": "Intermediate representation and game bytecode emitter",
+      "offline": {
+        "state": "partial",
+        "scope": "Original typed IR/artifact validation; game bytecode emission pending.",
+        "sources": [
+          "src/compiler_parse.cpp",
+          "src/compiler_check.cpp",
+          "src/compiler_artifact.cpp",
+          "tools/compiler_workspace.py"
+        ],
+        "tests": [
+          "compiler_behavior",
+          "compiler_cli_behavior",
+          "compiler_cache_behavior",
+          "compiler_workspace_behavior"
+        ],
+        "docs": [
+          "docs/compiler.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Run a compiled arithmetic/control-flow test inside the actual engine VM."
+      }
+    },
+    {
+      "id": "VM-04",
+      "title": "Original class, field and method additions",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Add a class/field/method and access it from running game script code."
+      }
+    },
+    {
+      "id": "VM-05",
+      "title": "Method wrapping and replacement",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Compose two wrappers in declared order and preserve arguments, result and original-call behavior."
+      }
+    },
+    {
+      "id": "VM-06",
+      "title": "Game-script blob read/write and symbol resolution",
+      "offline": {
+        "state": "research",
+        "scope": "Read-only installed-format evidence only; no game-script blob round-trip/emitter.",
+        "sources": [
+          "tools/game_audit.py"
+        ],
+        "tests": [
+          "game_audit_behavior"
+        ],
+        "docs": [
+          "docs/design/offline-readiness.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Round-trip an untouched local blob in scratch and prove engine acceptance; never publish the game blob."
+      }
+    },
+    {
+      "id": "VM-07",
+      "title": "Native imports and annotations",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Bind an original native function with validated types and reject a missing signature."
+      }
+    },
+    {
+      "id": "VM-08",
+      "title": "Isolated cache, incremental builds and source maps",
+      "offline": {
+        "state": "covered",
+        "scope": "Original artifacts, incremental file cache/watch and source maps outside the game.",
+        "sources": [
+          "src/compiler_parse.cpp",
+          "src/compiler_check.cpp",
+          "src/compiler_artifact.cpp",
+          "tools/compiler_workspace.py"
+        ],
+        "tests": [
+          "compiler_behavior",
+          "compiler_cli_behavior",
+          "compiler_cache_behavior",
+          "compiler_workspace_behavior"
+        ],
+        "docs": [
+          "docs/compiler.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "A one-file change rebuilds deterministically into the NEONFORGE cache; report the correct source line on error."
+      }
+    },
+    {
+      "id": "VM-09",
+      "title": "Compilation integration and fail-closed startup",
+      "offline": {
+        "state": "partial",
+        "scope": "Fail-closed file-based artifact/cache publication; engine compilation/startup integration pending.",
+        "sources": [
+          "src/compiler_parse.cpp",
+          "src/compiler_check.cpp",
+          "src/compiler_artifact.cpp",
+          "tools/compiler_workspace.py"
+        ],
+        "tests": [
+          "compiler_behavior",
+          "compiler_cli_behavior",
+          "compiler_cache_behavior",
+          "compiler_workspace_behavior"
+        ],
+        "docs": [
+          "docs/compiler.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Load the generated cache only after a successful compile; report an error without replacing the original."
+      }
+    },
+    {
+      "id": "VM-10",
+      "title": "Disassembly, decompilation and debugging helpers",
+      "offline": {
+        "state": "partial",
+        "scope": "Original IR pack/verify/unpack only; game bytecode disassembly/decompilation pending.",
+        "sources": [
+          "src/compiler_parse.cpp",
+          "src/compiler_check.cpp",
+          "src/compiler_artifact.cpp",
+          "tools/compiler_workspace.py"
+        ],
+        "tests": [
+          "compiler_behavior",
+          "compiler_cli_behavior",
+          "compiler_cache_behavior",
+          "compiler_workspace_behavior"
+        ],
+        "docs": [
+          "docs/compiler.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Inspect only user-owned test scripts; preserve control flow/types to the documented fidelity."
+      }
+    },
+    {
+      "id": "VM-11",
+      "title": "Editor completion, diagnostics and project bindings",
+      "offline": {
+        "state": "partial",
+        "scope": "File workspace and structured diagnostics; editor completion/project binding qualification pending.",
+        "sources": [
+          "src/compiler_parse.cpp",
+          "src/compiler_check.cpp",
+          "src/compiler_artifact.cpp",
+          "tools/compiler_workspace.py"
+        ],
+        "tests": [
+          "compiler_behavior",
+          "compiler_cli_behavior",
+          "compiler_cache_behavior",
+          "compiler_workspace_behavior"
+        ],
+        "docs": [
+          "docs/compiler.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "An example project receives completion and a real type diagnostic through the supplied editor tooling."
+      }
+    },
+    {
+      "id": "WORLD-01",
+      "title": "Session, save, pause and entity lifecycle events",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Verify ordering and reference lifetimes across two sessions and a save/load cycle."
+      }
+    },
+    {
+      "id": "WORLD-02",
+      "title": "Target-filtered, once-only and lifetime-bound callbacks",
+      "offline": {
+        "state": "partial",
+        "scope": "Owned topic event routing/cancellation; ID/type/path/record/tag filtering and sessions pending.",
+        "sources": [
+          "src/kernel.cpp",
+          "include/neonforge/api.h"
+        ],
+        "tests": [
+          "kernel_behavior",
+          "host_integration"
+        ],
+        "docs": [
+          "docs/api.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Test ID/type/path/record/tag filters and automatic session cleanup."
+      }
+    },
+    {
+      "id": "WORLD-03",
+      "title": "Custom inter-mod events",
+      "offline": {
+        "state": "partial",
+        "scope": "Bounded original inter-mod event payloads; typed event schemas and game acceptance pending.",
+        "sources": [
+          "src/kernel.cpp",
+          "include/neonforge/api.h"
+        ],
+        "tests": [
+          "kernel_behavior",
+          "host_integration"
+        ],
+        "docs": [
+          "docs/api.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Dispatch an original typed event between two mods with documented ownership."
+      }
+    },
+    {
+      "id": "WORLD-04",
+      "title": "Persistent script services outside saves",
+      "offline": {
+        "state": "partial",
+        "scope": "Owned standalone settings and recoverable schema migration; persistent game services pending.",
+        "sources": [
+          "tools/settings_migrations.py",
+          "tools/package_transactions.py"
+        ],
+        "tests": [
+          "settings_migration_behavior",
+          "tool_behavior"
+        ],
+        "docs": [
+          "docs/settings-migrations.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Restart the game and restore only versioned service data; migrate an older test schema."
+      }
+    },
+    {
+      "id": "WORLD-05",
+      "title": "Dynamic NPC/vehicle/entity creation and disposal",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Spawn each supported category; despawn while streaming and prove no stale handles."
+      }
+    },
+    {
+      "id": "WORLD-06",
+      "title": "Static entities and asynchronous creation",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Create/remove many test props; account for pending/cancelled creation jobs."
+      }
+    },
+    {
+      "id": "WORLD-07",
+      "title": "Weather, world nodes and world variants",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Change a test weather/variant and restore prior state across session end."
+      }
+    },
+    {
+      "id": "WORLD-08",
+      "title": "Communities and population spawners",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Control a specific test population source and verify unrelated sources remain active."
+      }
+    },
+    {
+      "id": "WORLD-09",
+      "title": "Mappins and bounded spatial queries",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Query known objects by shape/range and validate edge/boundary cases in game."
+      }
+    },
+    {
+      "id": "WORLD-10",
+      "title": "Entity templates, components and transforms",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Read and change a declared safe component/transform with explicit lifetime checks."
+      }
+    },
+    {
+      "id": "WORLD-11",
+      "title": "Mesh appearance and morph controls",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Apply and restore a test mesh appearance and morph without persisting accidental edits."
+      }
+    },
+    {
+      "id": "WORLD-12",
+      "title": "Player objects, wardrobe and vehicle unlock services",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Perform each supported action on a disposable profile and verify persistence rules."
+      }
+    },
+    {
+      "id": "WORLD-13",
+      "title": "Reflection type/property/function inspection",
+      "offline": {
+        "state": "partial",
+        "scope": "Original function signatures only; engine types/inherited fields/property inspection pending.",
+        "sources": [
+          "src/kernel.cpp",
+          "src/typed_values.hpp",
+          "include/neonforge/typed.h"
+        ],
+        "tests": [
+          "typed_behavior",
+          "typed_example",
+          "data_values_example",
+          "math_values_example"
+        ],
+        "docs": [
+          "docs/typed-calls.md",
+          "docs/compound-values.md",
+          "docs/math-values.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Inspect inherited fields and callable signatures against observed game behavior."
+      }
+    },
+    {
+      "id": "WORLD-14",
+      "title": "Reflection arrays, variants and callbacks",
+      "offline": {
+        "state": "partial",
+        "scope": "Original typed arrays and native/Lua callbacks; variants/engine refs and callback bridges pending.",
+        "sources": [
+          "src/kernel.cpp",
+          "src/typed_values.hpp",
+          "include/neonforge/typed.h"
+        ],
+        "tests": [
+          "typed_behavior",
+          "typed_example",
+          "data_values_example",
+          "math_values_example"
+        ],
+        "docs": [
+          "docs/typed-calls.md",
+          "docs/compound-values.md",
+          "docs/math-values.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Round-trip nested values and release callback bridges without a leak."
+      }
+    },
+    {
+      "id": "WORLD-15",
+      "title": "Resource-load interception and post-processing",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Modify only the targeted test resource at the documented phase and reject a wrong type."
+      }
+    },
+    {
+      "id": "WORLD-16",
+      "title": "Names, hashes, IDs, bit operations, vectors and time",
+      "offline": {
+        "state": "partial",
+        "scope": "Original names/IDs/exact integers/math values; full hash/bit/time utilities and engine conversion pending.",
+        "sources": [
+          "src/kernel.cpp",
+          "src/typed_values.hpp",
+          "include/neonforge/typed.h"
+        ],
+        "tests": [
+          "typed_behavior",
+          "typed_example",
+          "data_values_example",
+          "math_values_example"
+        ],
+        "docs": [
+          "docs/typed-calls.md",
+          "docs/compound-values.md",
+          "docs/math-values.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Run deterministic known-vector tests and validate conversions through the engine bridge."
+      }
+    },
+    {
+      "id": "UI-01",
+      "title": "UI layers, windows and resource widget spawning",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Open/close an original window and asynchronous library widget through menu/session transitions."
+      }
+    },
+    {
+      "id": "UI-02",
+      "title": "Original scripted widgets, lists and popups",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Exercise a virtualized list, popup and custom controller with correct event propagation."
+      }
+    },
+    {
+      "id": "UI-03",
+      "title": "Multilingual text entry and clipboard",
+      "offline": {
+        "state": "pending",
+        "scope": "No original offline implementation qualified for this capability.",
+        "sources": [],
+        "tests": [],
+        "docs": []
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Enter, copy and paste multilingual text; confirm focus and selection behavior."
+      }
+    },
+    {
+      "id": "UI-04",
+      "title": "Settings schemas, categories, defaults and validation",
+      "offline": {
+        "state": "partial",
+        "scope": "Original offline settings schemas/validation/defaults and browser preview; game settings page pending.",
+        "sources": [
+          "src/developer_model.cpp",
+          "src/developer_preview.cpp"
+        ],
+        "tests": [
+          "developer_behavior",
+          "developer_cli_behavior",
+          "developer_preview_behavior"
+        ],
+        "docs": [
+          "docs/developer-console.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Render an original mod settings page, reject invalid input and restore defaults."
+      }
+    },
+    {
+      "id": "UI-05",
+      "title": "Localization providers and translation packages",
+      "offline": {
+        "state": "partial",
+        "scope": "Original localization package/fallback composition; game UI providers pending.",
+        "sources": [
+          "src/resource_model.cpp",
+          "src/resource_session.cpp"
+        ],
+        "tests": [
+          "resource_behavior",
+          "resource_cli_behavior",
+          "model_qualification"
+        ],
+        "docs": [
+          "docs/resources.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Load a translation package and resolve an override/fallback with provenance."
+      }
+    },
+    {
+      "id": "UI-06",
+      "title": "UI scaling, font, focus and controller navigation",
+      "offline": {
+        "state": "partial",
+        "scope": "Offline focus/workbench controller model; visual scale/font/controller acceptance pending.",
+        "sources": [
+          "src/developer_model.cpp",
+          "src/developer_preview.cpp"
+        ],
+        "tests": [
+          "developer_behavior",
+          "developer_cli_behavior",
+          "developer_preview_behavior"
+        ],
+        "docs": [
+          "docs/developer-console.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Use settings and dialogs at 1080p/4K and with a controller; no off-screen required controls."
+      }
+    },
+    {
+      "id": "UI-07",
+      "title": "Input action routing and conflict management",
+      "offline": {
+        "state": "partial",
+        "scope": "Offline key binding/scope conflicts only; game input capture/routing pending.",
+        "sources": [
+          "src/developer_model.cpp",
+          "src/developer_preview.cpp"
+        ],
+        "tests": [
+          "developer_behavior",
+          "developer_cli_behavior",
+          "developer_preview_behavior"
+        ],
+        "docs": [
+          "docs/developer-console.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Resolve two mods using one binding and respect game/menu capture boundaries."
+      }
+    },
+    {
+      "id": "TOOLS-01",
+      "title": "Single distributable with explicit module capabilities",
+      "offline": {
+        "state": "covered",
+        "scope": "Single original standalone SDK with explicit module metadata; game install candidate unqualified.",
+        "sources": [
+          "tools/package_sdk.py",
+          "tools/release_sdk.py",
+          "tools/publication.py"
+        ],
+        "tests": [
+          "local_release_behavior",
+          "publication_behavior",
+          "distribution_behavior",
+          "dependency_provenance"
+        ],
+        "docs": [
+          "docs/local-releases.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Install one labelled candidate package and enumerate exactly which tested modules it contains."
+      }
+    },
+    {
+      "id": "TOOLS-02",
+      "title": "Manifest schema, API ranges and capability requests",
+      "offline": {
+        "state": "partial",
+        "scope": "Manifest major ABI/dependency/capability checks; broader API ranges remain to qualify.",
+        "sources": [
+          "src/manifest.cpp",
+          "src/host.cpp"
+        ],
+        "tests": [
+          "package_behavior",
+          "host_integration"
+        ],
+        "docs": [
+          "docs/api.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Validate a package and explain every incompatible dependency before loading any executable code."
+      }
+    },
+    {
+      "id": "TOOLS-03",
+      "title": "Deterministic load graph and startup explanation",
+      "offline": {
+        "state": "covered",
+        "scope": "Stable standalone load order and named dependency errors.",
+        "sources": [
+          "src/manifest.cpp",
+          "src/host.cpp"
+        ],
+        "tests": [
+          "package_behavior",
+          "host_integration"
+        ],
+        "docs": [
+          "docs/api.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Produce the same order and explanation for the same package set across repeated runs."
+      }
+    },
+    {
+      "id": "TOOLS-04",
+      "title": "Owned-file installation, update and uninstall",
+      "offline": {
+        "state": "covered",
+        "scope": "Offline receipt-owned apply/update/uninstall with interruption recovery and unrelated-file preservation.",
+        "sources": [
+          "tools/package_transactions.py",
+          "tools/windows_files.py",
+          "tools/forge.py"
+        ],
+        "tests": [
+          "package_recovery_behavior",
+          "tool_behavior"
+        ],
+        "docs": [
+          "docs/package-profiles.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Update/uninstall only files listed in the package receipt; preserve modified user settings and other mods."
+      }
+    },
+    {
+      "id": "TOOLS-05",
+      "title": "Profiles, dry runs and conflict previews",
+      "offline": {
+        "state": "partial",
+        "scope": "Offline named profiles/dry runs/conflicts; game bootstrap ownership acceptance pending.",
+        "sources": [
+          "tools/package_transactions.py",
+          "tools/windows_files.py",
+          "tools/forge.py"
+        ],
+        "tests": [
+          "package_recovery_behavior",
+          "tool_behavior"
+        ],
+        "docs": [
+          "docs/package-profiles.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Preview conflicts in the current install; exercise bootstrap ownership in an isolated profile."
+      }
+    },
+    {
+      "id": "TOOLS-06",
+      "title": "Original native/Lua/data/compiler example mods",
+      "offline": {
+        "state": "covered",
+        "scope": "Original source-available native/Lua/data/resources/compiler/console starters exercised from extracted SDK.",
+        "sources": [
+          "tools/authoring.py",
+          "tools/forge.py"
+        ],
+        "tests": [
+          "authoring_behavior",
+          "distribution_behavior"
+        ],
+        "docs": [
+          "docs/authoring.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Build and run one source-available example for each supported authoring route."
+      }
+    },
+    {
+      "id": "TOOLS-07",
+      "title": "Project generator, API reference and migration guide",
+      "offline": {
+        "state": "partial",
+        "scope": "Original generators, API contracts and adaptation guides; full engine-dependent migration pending.",
+        "sources": [
+          "tools/authoring.py",
+          "tools/forge.py"
+        ],
+        "tests": [
+          "authoring_behavior",
+          "distribution_behavior"
+        ],
+        "docs": [
+          "docs/authoring.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Generate a project and implement a small migrated mod using only the shipped documentation."
+      }
+    },
+    {
+      "id": "TOOLS-08",
+      "title": "Per-mod settings and versioned data migration",
+      "offline": {
+        "state": "covered",
+        "scope": "Recoverable per-file settings migration with preserved unknown values and process-kill tests.",
+        "sources": [
+          "tools/settings_migrations.py",
+          "tools/package_transactions.py"
+        ],
+        "tests": [
+          "settings_migration_behavior",
+          "tool_behavior"
+        ],
+        "docs": [
+          "docs/settings-migrations.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Migrate sample settings and recover from an interrupted write."
+      }
+    },
+    {
+      "id": "TOOLS-09",
+      "title": "Support report with build IDs and reproducible evidence",
+      "offline": {
+        "state": "covered",
+        "scope": "Explicit bounded versions/artifact hashes/counters without settings, logs or environment by default.",
+        "sources": [
+          "tools/support_report.py"
+        ],
+        "tests": [
+          "support_report_behavior",
+          "distribution_behavior"
+        ],
+        "docs": [
+          "docs/support-reports.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Export versions, module state and opted-in diagnostics without saves or personal data by default."
+      }
+    },
+    {
+      "id": "TOOLS-10",
+      "title": "Performance profiling and per-mod budgets",
+      "offline": {
+        "state": "partial",
+        "scope": "Standalone callback/Lua benchmarks, budgets and verified host phase/process-cycle measurements; matched game-scene frame-time comparison pending.",
+        "sources": [
+          "tests/model_qualification.cpp",
+          "tests/runtime_longevity.cpp",
+          "benchmarks/runtime_benchmark.cpp",
+          "benchmarks/script_benchmark.cpp",
+          "src/host.cpp",
+          "tools/startup_benchmark.py"
+        ],
+        "tests": [
+          "model_qualification",
+          "runtime_longevity",
+          "benchmark_behavior",
+          "script_benchmark_behavior",
+          "host_profile_behavior",
+          "startup_benchmark_behavior"
+        ],
+        "docs": [
+          "docs/offline-qualification.md",
+          "docs/performance.md",
+          "docs/host-profiling.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Measure frame-time overhead and callback cost against the same baseline scene."
+      }
+    },
+    {
+      "id": "TOOLS-11",
+      "title": "Stable source releases, dependency notices and artifact hashes",
+      "offline": {
+        "state": "partial",
+        "scope": "Pinned dependency/source/SDK local qualification and hashes; public tagged release separately authorized.",
+        "sources": [
+          "tools/package_sdk.py",
+          "tools/release_sdk.py",
+          "tools/publication.py"
+        ],
+        "tests": [
+          "local_release_behavior",
+          "publication_behavior",
+          "distribution_behavior",
+          "dependency_provenance"
+        ],
+        "docs": [
+          "docs/local-releases.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Rebuild the tagged source with pinned dependencies and verify the exact packaged artifacts."
+      }
+    },
+    {
+      "id": "TOOLS-12",
+      "title": "Negative, shutdown and longevity test harnesses",
+      "offline": {
+        "state": "partial",
+        "scope": "Standalone malformed-input/fault/shutdown/longevity evidence; game sessions and build-specific acceptance pending.",
+        "sources": [
+          "tests/model_qualification.cpp",
+          "tests/runtime_longevity.cpp",
+          "benchmarks/runtime_benchmark.cpp",
+          "benchmarks/script_benchmark.cpp",
+          "src/host.cpp",
+          "tools/startup_benchmark.py",
+          "src/window_bootstrap.cpp",
+          "src/window_file_identity.hpp",
+          "tools/window_control.py",
+          "tools/window_identity.py",
+          "tools/adapter_policy.py"
+        ],
+        "tests": [
+          "model_qualification",
+          "runtime_longevity",
+          "benchmark_behavior",
+          "script_benchmark_behavior",
+          "host_profile_behavior",
+          "startup_benchmark_behavior",
+          "window_bridge_behavior",
+          "window_controller_behavior",
+          "window_identity_behavior",
+          "adapter_policy_behavior"
+        ],
+        "docs": [
+          "docs/offline-qualification.md",
+          "docs/performance.md",
+          "docs/host-profiling.md",
+          "docs/window-bridge.md",
+          "docs/adapter-policy.md"
+        ]
+      },
+      "integration": {
+        "state": "unqualified",
+        "acceptance": "Inject supported failures and run repeated sessions/reloads; retain results by game build and capability."
+      }
+    }
+  ]
+}
