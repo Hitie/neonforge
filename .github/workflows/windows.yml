@@ -18,6 +18,9 @@ jobs:
   standalone-sdk:
     runs-on: windows-2022
     timeout-minutes: 20
+    env:
+      TEMP: ${{ runner.temp }}
+      TMP: ${{ runner.temp }}
     defaults:
       run:
         shell: pwsh
