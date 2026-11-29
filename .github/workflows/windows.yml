@@ -18,9 +18,6 @@ jobs:
   standalone-sdk:
     runs-on: windows-2022
     timeout-minutes: 20
-    env:
-      TEMP: ${{ runner.temp }}
-      TMP: ${{ runner.temp }}
     defaults:
       run:
         shell: pwsh
@@ -40,6 +37,9 @@ jobs:
       - name: Build Release
         run: cmake --build build --config Release --parallel 2
       - name: Test native runtime, examples and distributions
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: ctest --test-dir build -C Release --output-on-failure --output-junit '${{ github.workspace }}/test-results.xml'
       - name: Package source and standalone SDK
         run: python tools/package_sdk.py --build-dir build/Release --output-dir dist
